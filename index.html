@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>GT NEON 6 — Cidade Neon</title>
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<div id="visProbe" aria-hidden="true"></div>
+<div id="appRoot">
+<canvas id="c"></canvas>
+<div class="vignette"></div>
+<div id="flare" aria-hidden="true"><i class="fCore"></i><i class="fRing"></i><i class="fGhost"></i><i class="fGhost2"></i></div>
+<div id="err"></div>
+
+<div id="hud">
+  <div id="objective"><div class="tag">MISSÃO</div><div class="txt" id="objTxt">—</div><div class="dist" id="objDist"></div></div>
+  <div id="topRight">
+    <div id="clock">19:42</div>
+    <div id="stars"></div>
+    <div id="money">$ 00000250</div>
+    <div id="weapon">✊ DESARMADO</div>
+  </div>
+  <div id="toast"><div class="big" id="toastBig"></div><div class="small" id="toastSmall"></div></div>
+  <div id="charTag">LÚCIA</div>
+  <div id="bars">
+    <div class="bar"><i id="arFill" style="width:50%"></i></div>
+    <div class="bar"><i id="hpFill" style="width:100%"></i></div>
+  </div>
+  <div id="mapWrap"><canvas id="minimap" width="264" height="264"></canvas></div>
+  <div id="speedo"><div id="radioTag">♪ NEON FM 98.1</div><div class="n" id="speedN">0</div><div class="u">KM/H</div></div>
+  <div id="hint"></div>
+  <div id="banter" aria-live="polite"><div class="who" id="banterWho"></div><span class="line" id="banterLine"></span></div>
+</div>
+
+
+<div id="playerHud" aria-label="Dinheiro, arma atual e vida da Lúcia">
+  <div class="phCard" id="phWeapon"><span class="phLabel">ARMA ATUAL</span><span id="phWeaponName">✊ DESARMADA</span></div>
+  <div class="phCard" id="phMoney"><span class="phLabel">DINHEIRO DA LÚCIA</span><span id="phMoneyVal">$250</span></div>
+  <div class="phCard" id="phWanted" role="status" aria-label="Nível de procurado"><span class="phLabel">PROCURADO</span><span id="phStars"></span></div>
+  <div class="phCard" id="phClock"><span class="phLabel">NEON BAY</span><span id="phClockVal">14:30 • TARDE</span></div>
+  <div class="phCard" id="phHealth" role="status" aria-label="Vida da Lúcia">
+    <div class="phHealthHead"><span id="phHealthName">❤ LÚCIA</span><span id="phHealthVal">100%</span></div>
+    <div class="phHealthTrack"><i id="phHealthFill"></i></div>
+  </div>
+</div>
+
+<div id="touch">
+  <div id="joy"><div id="joyKnob"></div></div>
+  <button class="tbtn" id="btnCam">CÂM</button>
+  <button class="tbtn" id="btnSwap">TROCAR</button>
+  <button class="tbtn" id="btnRun">CORRER</button>
+  <button class="tbtn" id="btnJump">PULAR</button>
+  <button class="tbtn" id="btnAction">ENTRAR</button>
+</div>
+<button id="btnFull" aria-label="Tela cheia" title="Tela cheia">⛶</button>
+<button id="btnPause" aria-label="Pausar e abrir o menu" title="Menu">⏸</button>
+<div id="sideHud"><div class="tag" id="sideTag">MISSÃO SECUNDÁRIA</div><div class="txt" id="sideTxt">—</div><div class="dist" id="sideDist"></div></div>
+<div id="sideSay" aria-live="polite"><div class="who" id="sideSayWho"></div><span class="line" id="sideSayLine"></span></div>
+<div id="sidePrompt"></div>
+<div id="crosshair" aria-hidden="true"><i></i></div>
+<button class="sideBtn" id="btnInteract">FALAR</button>
+<button class="sideBtn" id="btnFire">ATIRAR</button>
+<div id="slowmo" aria-hidden="true"></div>
+<div id="wheel" role="dialog" aria-label="Roda de armas"><div id="wheelRing">
+  <div id="wheelCenter"><div class="wt">RODA DE ARMAS</div><div class="wn" id="wheelName">PUNHO</div></div>
+</div></div>
+<div id="partnerBar" role="dialog" aria-label="Ordens pro sócio">
+  <div class="pTitle" id="partnerTitle">PEDIR PRO JASON</div>
+  <button class="pbtn" data-order="follow">1 • ME SEGUE</button>
+  <button class="pbtn" data-order="decoy">2 • DESPISTA A POLÍCIA</button>
+  <button class="pbtn" data-order="stay">3 • FICA PARADO</button>
+  <button class="pbtn" data-order="home">4 • VAI PRA CASA</button>
+</div>
+<div id="touchActions">
+  <button class="abtn" id="btnPartner">SÓCIO</button>
+  <button class="abtn" id="btnWheel">ARMAS</button>
+  <button class="abtn" id="btnCover">COBRIR</button>
+  <button class="abtn big" id="btnPunch">SOCO</button>
+</div>
+<div id="escMenu" role="dialog" aria-label="Menu de pausa">
+  <div class="escShell">
+    <div class="escHead">
+      <div>
+        <div id="escTitle">GT NEON <span class="six">6</span></div>
+        <div id="escSub">CIDADE NEON • NEON BAY</div>
+      </div>
+      <div class="escIdentity">
+        <div>
+          <div class="who" id="escChar">LÚCIA</div>
+          <div class="when"><span id="escDay">DIA 1</span> <span id="escClock">19:42</span></div>
+          <div class="cash" id="escMoney">$250</div>
+        </div>
+        <picture><source media="(pointer:coarse)" srcset="assets/menu-chars-mobile.webp"><img id="escAvatar" src="assets/menu-chars.webp" alt="Personagem atual" loading="lazy" decoding="async"></picture>
+      </div>
+    </div>
+    <nav class="escTabs" aria-label="Abas do menu de pausa">
+      <button class="escTab" data-tab="mapa">MAPA</button>
+      <button class="escTab" data-tab="resumo">RESUMO</button>
+      <button class="escTab" data-tab="stats">ESTATÍSTICAS</button>
+      <button class="escTab active" data-tab="config">CONFIGURAÇÕES</button>
+      <button class="escTab" data-tab="jogo">JOGO</button>
+    </nav>
+    <div class="escBody">
+      <section class="escTabPanel" data-tabpanel="mapa">
+        <div class="escMapGrid">
+          <div class="escMapWrap"><canvas id="escMap" width="528" height="528" aria-label="Mapa de Neon Bay"></canvas></div>
+          <div class="escPane">
+            <h3>NEON BAY</h3>
+            <p id="escMapInfo">—</p>
+            <div class="statRow"><span>◆ Objetivo</span><span class="val">marcador dourado</span></div>
+            <div class="statRow"><span>1–5 Missões secundárias</span><span class="val">marcadores rosa</span></div>
+            <div class="statRow"><span>Carro da Lúcia</span><span class="val">ponto rosa</span></div>
+            <div class="statRow"><span>Supercarro das 17h05</span><span class="val">ponto dourado</span></div>
+            <div class="statRow"><span>Sócio</span><span class="val">ponto verde-água</span></div>
+          </div>
+        </div>
+      </section>
+      <section class="escTabPanel" data-tabpanel="resumo">
+        <div class="escPane">
+          <h3>RESUMO</h3>
+          <p id="escResumo">—</p>
+          <div id="escSide"></div>
+        </div>
+      </section>
+      <section class="escTabPanel" data-tabpanel="stats">
+        <div class="escPane">
+          <h3>ESTATÍSTICAS</h3>
+          <div id="escStats"></div>
+        </div>
+      </section>
+      <section class="escTabPanel active" data-tabpanel="config">
+        <div class="escConfigGrid">
+          <div class="escCats" role="tablist" aria-label="Categorias de configuração">
+            <button class="escCat" data-cat="controles">Controles</button>
+            <button class="escCat" data-cat="audio">Áudio</button>
+            <button class="escCat" data-cat="camera">Câmera</button>
+            <button class="escCat" data-cat="tela">Tela</button>
+            <button class="escCat active" data-cat="graficos">Gráficos</button>
+            <button class="escCat" data-cat="avancados">Gráficos Avançados</button>
+            <button class="escCat" data-cat="salvar">Salvar</button>
+          </div>
+          <div class="escOptions">
+            <div class="escCatPanel" data-catpanel="controles">
+              <button class="escBtn" id="escMouse"><span>Trava de mouse (câmera)</span><span class="val">…</span></button>
+              <button class="escBtn" id="escSwap"><span>Trocar de personagem</span><span class="val">…</span></button>
+              <div class="escRow"><span>Mover / dirigir</span><span class="val">W A S D ou joystick</span></div>
+              <div class="escRow"><span>Entrar no carro / falar</span><span class="val">E ou toque duplo</span></div>
+              <div class="escRow"><span>Atirar / bater</span><span class="val">F ou clique</span></div>
+              <div class="escRow"><span>Correr / turbo</span><span class="val">Shift</span></div>
+              <div class="escRow"><span>Pular / freio de mão</span><span class="val">Espaço ou toque</span></div>
+              <div class="escRow"><span>Garagem na oficina</span><span class="val">G</span></div>
+              <div class="escRow"><span>Roda de armas</span><span class="val">Q (1–5 troca direto)</span></div>
+              <div class="escRow"><span>Ordens pro sócio</span><span class="val">B (1 seguir • 2 despistar • 3 parado • 4 casa)</span></div>
+              <div class="escRow"><span>Mirar / mira travada</span><span class="val">botão direito / V</span></div>
+              <div class="escRow"><span>Cobertura</span><span class="val">X encostado em muro/carro</span></div>
+              <div class="escRow"><span>Desvirar carro capotado</span><span class="val">Espaço</span></div>
+            </div>
+            <div class="escCatPanel" data-catpanel="audio">
+              <button class="escBtn" id="escRadio"><span>Rádio NEON FM 98.1</span><span class="val">…</span></button>
+              <div class="escRow"><span>Trocar o rádio no carro</span><span class="val">tecla R</span></div>
+              <div class="escRow"><span>Buzina</span><span class="val">tecla H</span></div>
+              <div class="escRow"><span>Sons da cidade</span><span class="val">mar, trânsito e polícia</span></div>
+            </div>
+            <div class="escCatPanel" data-catpanel="camera">
+              <button class="escBtn" id="escCam"><span>Distância da câmera</span><span class="val">…</span></button>
+              <div class="escRow"><span>Trocar a câmera</span><span class="val">tecla C</span></div>
+              <div class="escRow"><span>Girar a câmera</span><span class="val">mouse travado ou arrastar</span></div>
+            </div>
+            <div class="escCatPanel" data-catpanel="tela">
+              <button class="escBtn" id="escFull"><span>Tela cheia + horizontal</span><span class="val">…</span></button>
+              <div class="escRow"><span>Tipo de tela</span><span class="val" id="escScreenType">…</span></div>
+              <div class="escRow"><span>Resolução</span><span class="val escResVal">…</span></div>
+              <div class="escRow"><span>Proporção</span><span class="val" id="escAspect">…</span></div>
+            </div>
+            <div class="escCatPanel active" data-catpanel="graficos">
+              <div class="escRow"><span>Qualidade: <b id="escQVal">…</b></span><span class="escQBar"><i id="escQFill"></i></span></div>
+              <button class="escBtn" id="escGfx"><span>Gráficos</span><span class="val">…</span></button>
+              <button class="escBtn" id="escBlur"><span>Blur / brilho neon (bloom)</span><span class="val">…</span></button>
+              <div class="escRow"><span>Resolução</span><span class="val escResVal">…</span></div>
+              <div class="escRow"><span>Detector de hardware</span><span class="val" id="escHwVal">…</span></div>
+            </div>
+            <div class="escCatPanel" data-catpanel="avancados">
+              <button class="escBtn" id="escHdr"><span>HDR — exposição automática</span><span class="val">…</span></button>
+              <button class="escBtn" id="escLod"><span>LOD — detalhe por distância</span><span class="val">…</span></button>
+              <button class="escBtn" id="escVehOpt"><span>Todos os carros detalhados (interior)</span><span class="val">…</span></button>
+              <div class="escRow"><span>Interior igual ao seu carro</span><span class="val">no celular fraco a otimização liga sozinha</span></div>
+            </div>
+            <div class="escCatPanel" data-catpanel="salvar">
+              <button class="escBtn" id="escSave"><span>Salvar agora</span><span class="val">neste aparelho</span></button>
+              <div class="escRow"><span>Progresso</span><span class="val" id="escSaveInfo">…</span></div>
+              <div class="escRow"><span>Salvamento automático</span><span class="val">ligado</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="escTabPanel" data-tabpanel="jogo">
+        <div class="escPane">
+          <h3>JOGO</h3>
+          <div class="escGameList">
+            <button class="escBtn" id="escResume"><span>Continuar</span><span class="val">voltar pra Neon Bay</span></button>
+            <button class="escBtn" id="escLuciaCar"><span>Trazer o carro da Lúcia</span><span class="val">do seu lado</span></button>
+            <button class="escBtn" id="escSaveGame"><span>Salvar agora</span><span class="val">neste aparelho</span></button>
+            <div class="escRow"><span>Capítulo</span><span class="val" id="escChapterVal">…</span></div>
+            <div class="escRow"><span>Missões secundárias</span><span class="val" id="escSideVal">…</span></div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div class="escFoot">
+      <span>←→ Abas</span>
+      <button id="escBack">Voltar<kbd>Esc</kbd></button>
+      <span>Selecionar<kbd>Enter</kbd></span>
+    </div>
+  </div>
+</div>
+<div id="photoBar" role="status" aria-label="Modo foto em qualidade máxima">
+  <span id="photoInfo">📸 MODO FOTO • <b>ULTRA</b></span>
+  <button id="photoDl">⬇ BAIXAR PNG ULTRA</button>
+  <button id="photoExit">SAIR</button>
+</div>
+<div id="fsBar" role="status"><span id="fsBarTxt"></span><button id="fsBarClose" aria-label="Fechar aviso">✕</button></div>
+
+<div id="rotateGate" role="dialog" aria-label="Vire o celular para jogar">
+  <div class="phoneIcon" aria-hidden="true"></div>
+  <h1>HORIZONTAL FICA MELHOR</h1>
+  <p>O <b>GT NEON 6</b> fica melhor na <b>horizontal</b>, mas <b>em pé também joga</b>: a câmera gira arrastando o dedo e o jogo se encaixa na área visível.</p>
+  <button id="gateFullBtn">⛶&nbsp; TELA CHEIA + HORIZONTAL</button>
+  <button id="gatePlayBtn">▶&nbsp; ENTRAR ASSIM MESMO</button>
+  <button id="gateBackBtn">voltar ao menu</button>
+  <div id="fsHint"></div>
+</div>
+
+<div id="intro" title="Toque para pular">
+  <div class="stage stageR">
+    <div class="rWrap">
+      <svg viewBox="0 0 200 200" class="rLogo" aria-label="Símbolo R do Roger">
+        <defs>
+          <linearGradient id="rGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#ffd23e"/><stop offset="0.45" stop-color="#ff2e88"/><stop offset="1" stop-color="#7a3df0"/>
+          </linearGradient>
+        </defs>
+        <rect x="14" y="14" width="172" height="172" rx="34" fill="rgba(10,2,26,0.72)" stroke="url(#rGrad)" stroke-width="7"/>
+        <path d="M100 30 Q128 8 158 22 Q130 26 112 44 Q140 34 164 48 Q134 50 114 62" fill="none" stroke="#2effc4" stroke-width="6" stroke-linecap="round"/>
+        <text x="98" y="152" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-size="118" font-weight="900" font-style="italic" fill="url(#rGrad)">R</text>
+        <circle cx="158" cy="146" r="9" fill="#ffd23e"/>
+      </svg>
+      <div class="rName">ROGER&nbsp;GAMES</div>
+    </div>
+  </div>
+  <div class="stage stageStars">
+    <div class="sirenGlow red"></div><div class="sirenGlow blue"></div>
+    <div class="starsRow"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
+    <div class="starsLabel">PROCURADO</div>
+  </div>
+  <div class="stage stageTitle">
+    <div class="bigTitle">GT NEON <span class="six">6</span></div>
+    <div class="bigSub">C I D A D E &nbsp; N E O N</div>
+  </div>
+  <div class="skipHint">toque para pular • som no primeiro toque</div>
+</div>
+
+<div id="start">
+  <div class="artBg"><picture><source media="(pointer:coarse)" srcset="assets/menu-bg-mobile.webp"><img src="assets/menu-bg.webp" alt="" decoding="async"></picture></div>
+  <div class="artShade"></div>
+  <div class="heroCutout anim"><picture><source media="(pointer:coarse)" srcset="assets/menu-duo-mobile.webp"><img src="assets/menu-duo-cutout.webp" alt="Lúcia e Jason, protagonistas de GT NEON 6" decoding="async"></picture></div>
+  <main class="card anim">
+    <div class="logo">GT NEON <span class="six">6</span></div>
+    <div class="logoSub">C I D A D E &nbsp; N E O N</div>
+    <p class="pitch">Neon Bay ao pôr do sol. <b>Lúcia &amp; Jason</b> se conheceram do pior jeito: um carro arrombado, um xerife de bigode e uma fuga com tiros nos pneus. Agora são sócios — e o Capítulo 1 começa na mansão.</p>
+    <nav class="menu" id="mainMenu" aria-label="Menu principal">
+      <button class="menuBtn sel" id="playBtn" data-desc="Capítulo 1 — Sócios: Lúcia e Jason, do carro arrombado à primeira grana em Neon Bay.">JOGAR HISTÓRIA</button>
+      <button class="menuBtn" id="newBtn" data-desc="Apaga o progresso salvo e recomeça a história do zero, com a cutscene de abertura.">NOVO JOGO</button>
+      <button class="menuBtn" id="howBtn" data-desc="Controles do celular e do PC: dirigir, correr, trocar de personagem, câmera e rádio.">COMO JOGAR</button>
+      <button class="menuBtn" id="featBtn" data-desc="Tudo que já tem em Neon Bay: missões, mansão, garagem, polícia, grama 3D e sons de cada terreno.">O QUE TEM NO JOGO</button>
+      <button class="menuBtn" id="lodBtn" data-desc="Detalhe por distância: perto tudo completo, longe simplifica. No celular fraco liga sozinho, junto com resolução pixelada, textura menor e menos grama/props.">LOD — DETALHE POR DISTÂNCIA: …</button>
+      <button class="menuBtn" id="hdrBtn" data-desc="HDR com exposição automática que reconhece a cena: pôr do sol, letreiro de neon, fachada de janela acesa e lanterna na cara fecham a exposição pra não estourar o branco; sombra e interior da mansão abrem pra enxergar o detalhe. Adaptação bem lenta e suave, igual ao olho — sem salto de brilho.">HDR — EXPOSIÇÃO AUTOMÁTICA: …</button>
+      <button class="menuBtn" id="photoBtn" data-desc="Foto em qualidade máxima: força o modo ULTRA (bloom, reflexo, sombra e grama no talo) numa cena no gramado da mansão, sem HUD, pra baixar o PNG. Pode pesar em aparelho fraco — é só pra foto, não mexe no seu progresso.">📸 MODO FOTO — ULTRA MÁXIMO</button>
+    </nav>
+    <div id="menuDesc" aria-live="polite"></div>
+    <div id="saveNote"></div>
+    <div id="menuTip" aria-live="polite"><span class="tipTag">DICA</span><span id="menuTipTxt">O supercarro raro só aparece às 17h05. Fica de olho no relógio, sócio.</span></div>
+<div class="panel" id="howPanel"><b>Novidades:</b> ciclo dia/tarde/entardecer/noite em 10 minutos com sol e lua no céu • <b>Q</b> roda de armas (punho, pistola, fuzil, 12, granada) • <b>B</b> ordens pro sócio (seguir, despistar a polícia por 2 min, ficar parado, ir pra casa) • <b>X</b> cobertura • botão direito mira (<b>V</b> trava a mira) • soco em NPC, carro e no sócio • bater na bomba do posto explode em câmera lenta • carro amassa por lado e capota (Espaço desvira) • pegadas na areia • moto, food truck e guincho pra roubar, até em movimento.<br><b>Celular:</b> JOGAR entra direto, <b>em pé ou deitado</b> — nada bloqueia a vertical. Deitado ele tenta tela cheia; se o navegador ou a página do Muse barrar, o jogo se encaixa na área visível de verdade (menu e controles clicáveis, sem nada escondido embaixo das barras). <b>Celular fraco roda leve sozinho:</b> o detector baixa a resolução interna (imagem pixelada de propósito, HUD nítido), encolhe as texturas, corta grama/props/árvores, desliga sombra de mapa e bloom, aproxima o LOD e deixa carro de NPC simples — e se ainda engasgar, pixela mais um degrau pelo FPS. No PC nada disso muda. Joystick + botão ⛶ na tela, com o dinheiro da Lúcia no canto superior direito, a arma atual no superior esquerdo e a barrinha de vida subindo no inferior esquerdo quando ela toma dano (some depois de 4 segundos). Empurre o joystick até o fim para correr/turbo, toque duas vezes no joystick para entrar/sair do carro, toque na tela para pular (no carro: freio de mão), <b>arraste o dedo em qualquer lugar livre pra girar a câmera — também na vertical e dirigindo</b>, com o outro dedo no joystick.<br><b>PC:</b> WASD mover/dirigir • <b>E</b> entrar/sair do carro e falar • <b>F</b>/clique atirar ou bater • <b>Shift</b> correr/turbo • <b>Espaço</b> pular/freio de mão • <b>Tab</b> trocar Lúcia/Jason • <b>C</b> câmera • <b>R</b> rádio • <b>H</b> buzina • <b>G</b> garagem na oficina • <b>clique na tela</b> trava o mouse pra girar a câmera sem segurar • <b>ESC</b> menu de pausa (otimização de veículos, blur, gráficos, trava de mouse)</div>
+<div class="panel" id="featPanel">Cutscene de abertura com vozes e legendas em pt-BR • Capítulo 1 com 6 missões e recompensa final • <b>5 missões secundárias pra ganhar grana</b>: Emboscada no Posto ($1 milhão), Confronto Aéreo e o Gigante Hulk (Rota A $50 mil / Rota B poupar), Assalto e Resgate ($1 milhão), Calote na Ponte de Miami ($2 milhões) e Supercarro das 17h05 ($5 milhões) • <b>todos os carros detalhados</b>: interior com bancos, painel e volante em todo veículo, igual ao seu (dá pra voltar pra otimização no menu ESC) • trava de mouse no PC • mansão da Lúcia pra explorar por dentro • garagem pra comprar carros e cores com a grana das missões • progresso salvo neste aparelho • mundo aberto 3D na planta do diretor • polícia com táticas dos EUA até 6 estrelas • minimapa da planta • rádio no carro • detector de hardware que ajusta a qualidade com folga • <b>modo celular fraco automático:</b> resolução interna baixa pixelada com teto de pixels, texturas na metade, menos grama/props/árvores/pedestres, sem sombra de mapa nem bloom, LOD perto e carro de NPC simples (o seu detalha ao entrar), artes do menu menores e câmera girando no dedo também na vertical — tudo só no celular, PC intacto • LOD (perto detalhe completo, longe simplifica) • pontes com pilares, guardas e iluminação • gramado vivo: faixas de corte na mansão, no calçadão e na praça, grama 3D densa balançando em rajada, árvores de copa de folhas com galhos e casca, palmeiras de folha dobrada e cerca-viva • cada terreno com seu som: asfalto, calçada, grama, areia, píer de madeira e água • margens com pedras e arbustos • calçadão da baía com bancos e cais • prédios com varandas, telhados e letreiros legíveis • <b>gráfico novo:</b> vegetação refeita (gramado verde de verdade, copas irregulares, pinheiros em camadas), pôr do sol refletindo em carro, vidro, asfalto e mar, neon com brilho de verdade, faróis acesos, sombra de contato em tudo e modelos refeitos — Lúcia, Jason, xerife, pedestres e carros com rosto, cabelo, roupa e detalhes • no aparelho forte entra bloom e reflexo completo; no fraco, o detector segura o FPS • <b>HDR:</b> buffer de luz em alta faixa com exposição automática — olhou pro sol/neon, fecha pra não estourar; entrou na sombra ou na mansão, abre pra ver o detalhe • <b>atualização grande:</b> ciclo de 10 minutos (dia/tarde/entardecer/noite) com sol e lua visíveis, postes e janelas acendendo à noite • ilusão de mapa gigante estilo San Andreas (neblina, skyline distante, placas de estrada, trânsito em curva na faixa certa obedecendo semáforo) • bombas de combustível que explodem e matam em câmera lenta • dano do carro por lado com capotagem, fumaça de escapamento e motor pegando fogo • pegadas na areia, natação com som real de água e espuma branca • Jason jogável e ordens pro sócio (despistar por 2 min, ficar parado, ir pra casa) • roda de armas com granada, cobertura e mira livre/travada • pedestres que fogem, chamam a polícia, brigam e se rendem • moto, food truck e guincho • soco em NPC, carro, bomba e no sócio — com a resposta dele na hora • suspensão de verdade: carro inclina com o terreno, mergulha na freada e as rodas apoiam exatas no chão (NPC com versão leve) • props derrubáveis com física: cones, caixas, barris que rolam, lixeiras, placas e guarda-sóis voam com carro, soco, tiro e explosão • terreno casado com o relevo: areia, grama e margem de rio sem faixa nem retângulo fora do lugar • <b>rodada do diretor:</b> soco animado de verdade (guarda, recuo, giro de tronco e extensão) • polícia mais fácil (menos viaturas, mais lentas, despiste rápido, táticas pesadas só nas estrelas altas) • passos dos NPCs com som real pela distância • carros passando com motor real em câmbio baixo, pan e Doppler • abertura corrigida: cada estrela sobe com seu whoosh • batida deforma a lataria do mesh, sem modelo trocado e sem destroçar de uma vez • todos os carros detalhados com interior igual ao seu • <b>limite do mapa:</b> encostou na linha vermelha ou na parede invisível, reset teleportando pra mansão (o carro vai junto) — o <b>N</b> no topo do minimapa marca o norte, mas ninguém chega lá • <b>entrar no carro otimizado:</b> a tela escurece e o jogo cai pra 320p durante a ação, saindo do preto já na qualidade do monitor • <b>falas fora de cutscene com voz:</b> batida de carro, soco nos protagonistas e respostas às ordens pro sócio, tudo com a mesma voz das cutscenes • tela de carregamento de ~10 segundos por design, com arte e dicas girando • <b>motor por RPM:</b> sintetizador que acompanha o giro do seu carro e dos NPCs, sem vam-vam bombeando ao segurar o acelerador — o motor real antigo virou fundo abafado e baixinho da cidade • <b>direção mais solta:</b> o volante vira bem mais e a curva responde na hora • <b>suspensão na curva:</b> a carroceria inclina com o peso (body roll), sem ficar durona • <b>pôster do diretor:</b> a foto dele emoldurada na parede da sala da mansão da Lúcia, do lado da TV</div>
+    </main>
+  <div class="menuFoot anim">
+    <span>ROGER GAMES &nbsp;•&nbsp; <b>GT NEON 6</b> &nbsp;•&nbsp; CAPÍTULO 1 — SÓCIOS</span>
+    <span id="menuFootHint">↑↓ NAVEGAR &nbsp;•&nbsp; ENTER SELECIONAR</span>
+  </div>
+</div>
+
+<div id="gameLoading">
+  <div class="loadArt"><picture><source media="(pointer:coarse)" srcset="assets/menu-chars-mobile.webp"><img src="assets/menu-chars.webp" alt="" loading="lazy" decoding="async"></picture><picture><source media="(pointer:coarse)" srcset="assets/menu-bg-mobile.webp"><img src="assets/menu-bg.webp" alt="" loading="lazy" decoding="async"></picture><picture><source media="(pointer:coarse)" srcset="assets/menu-fauna-mobile.webp"><img src="assets/menu-fauna.webp" alt="" loading="lazy" decoding="async"></picture></div>
+  <div class="artShade"></div>
+  <div class="glInner">
+    <div class="glLogo">GT NEON <span class="six">6</span></div>
+    <div class="glTip" id="glTip"><span class="tipTag">DICA DE NEON BAY</span>Carregando Neon Bay…</div>
+    <div class="glBar"><i id="glFill"></i></div>
+  </div>
+  <div class="loadSpinWrap"><span>CARREGANDO</span><div class="loadRing"></div></div>
+</div>
+<div id="loading">
+  <div class="loadArt"><picture><source media="(pointer:coarse)" srcset="assets/menu-chars-mobile.webp"><img src="assets/menu-chars.webp" alt="" loading="lazy" decoding="async"></picture><picture><source media="(pointer:coarse)" srcset="assets/menu-bg-mobile.webp"><img src="assets/menu-bg.webp" alt="" loading="lazy" decoding="async"></picture><picture><source media="(pointer:coarse)" srcset="assets/menu-fauna-mobile.webp"><img src="assets/menu-fauna.webp" alt="" loading="lazy" decoding="async"></picture></div>
+  <div class="artShade"></div>
+  <div class="glInner">
+    <div class="glLogo">GT NEON <span class="six">6</span></div>
+    <div class="glTip" id="loadTip"><span class="tipTag">DICA DE NEON BAY</span>Neon Bay ao pôr do sol: Lúcia e Jason acabaram de virar sócios.</div>
+    <div class="glBar"><i id="loadFill" style="width:72%"></i></div>
+  </div>
+  <div class="loadSpinWrap"><span>CARREGANDO</span><div class="loadRing"></div></div>
+</div>
+
+<div id="cutscene" aria-live="polite">
+  <div class="barTop"></div><div class="barBot"></div>
+  <div id="cutTitle"><div class="ch" id="cutCh"></div><div class="nm" id="cutNm"></div><div class="sub" id="cutSub"></div></div>
+  <div id="subtitle"><div class="who" id="subWho"></div><span class="line" id="subLine"></span></div>
+  <button id="skipCut">PULAR ▸▸</button>
+</div>
+<div id="fadeBlack"></div>
+<div id="sadGrade" aria-hidden="true"></div>
+<div id="sadText" aria-live="polite"><span>Você deveria ter dirigido melhor.</span></div>
+<div id="cutLogo" aria-hidden="true">
+  <div class="clWrap">
+    <svg class="clSvg" viewBox="0 0 900 520" role="img" aria-label="GT NEON 6 — Cidade Neon">
+      <defs>
+        <linearGradient id="clSixGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#19e3d2"/><stop offset=".52" stop-color="#2fe06a"/><stop offset="1" stop-color="#0a8a5f"/>
+        </linearGradient>
+        <linearGradient id="clWordGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fff8d6"/><stop offset=".3" stop-color="#ffb03a"/><stop offset=".64" stop-color="#ff2e88"/><stop offset="1" stop-color="#8a3df0"/>
+        </linearGradient>
+        <radialGradient id="clSunGrad" cx=".5" cy=".5" r=".5">
+          <stop offset="0" stop-color="#fff3b0"/><stop offset=".55" stop-color="#ffb03a"/><stop offset="1" stop-color="#ff2e88" stop-opacity="0"/>
+        </radialGradient>
+        <clipPath id="clSixClip">
+          <text x="450" y="452" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-size="470" font-weight="900" font-style="italic">6</text>
+        </clipPath>
+        <g id="clPalm" fill="none" stroke="#052e33" stroke-linecap="round">
+          <path d="M0 0 Q-4 -52 6 -96" stroke-width="9"/>
+          <path d="M6 -96 Q-34 -122 -66 -112" stroke-width="7"/>
+          <path d="M6 -96 Q-18 -132 -46 -140" stroke-width="7"/>
+          <path d="M6 -96 Q16 -134 44 -142" stroke-width="7"/>
+          <path d="M6 -96 Q44 -120 72 -106" stroke-width="7"/>
+          <path d="M6 -96 Q40 -96 60 -76" stroke-width="6"/>
+        </g>
+      </defs>
+      <g class="clSix">
+        <text x="450" y="452" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-size="470" font-weight="900" font-style="italic" fill="url(#clSixGrad)" stroke="rgba(3,40,38,.85)" stroke-width="4">6</text>
+        <g clip-path="url(#clSixClip)">
+          <circle cx="452" cy="168" r="118" fill="url(#clSunGrad)" opacity=".85"/>
+          <g fill="#052e33" opacity=".82">
+            <rect x="286" y="330" width="46" height="140"/><rect x="338" y="292" width="38" height="178"/>
+            <rect x="382" y="348" width="52" height="122"/><rect x="486" y="312" width="40" height="158"/>
+            <rect x="532" y="356" width="48" height="114"/><rect x="440" y="368" width="42" height="102"/>
+            <rect x="250" y="438" width="400" height="40"/>
+          </g>
+          <g fill="#ffd23e" opacity=".95">
+            <rect x="300" y="352" width="7" height="9"/><rect x="316" y="382" width="7" height="9"/>
+            <rect x="350" y="318" width="7" height="9"/><rect x="350" y="352" width="7" height="9"/>
+            <rect x="400" y="376" width="7" height="9"/><rect x="500" y="338" width="7" height="9"/>
+            <rect x="500" y="374" width="7" height="9"/><rect x="550" y="382" width="7" height="9"/>
+          </g>
+          <use href="#clPalm" transform="translate(330,452) scale(.92)"/>
+          <use href="#clPalm" transform="translate(576,452) scale(-.78,.78)"/>
+        </g>
+      </g>
+      <g class="clWord">
+        <text x="450" y="300" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-size="124" font-weight="900" font-style="italic" letter-spacing="1" fill="url(#clWordGrad)" stroke="#2a0438" stroke-width="5" paint-order="stroke">GT NEON</text>
+      </g>
+      <g class="clSub">
+        <line x1="112" y1="352" x2="196" y2="352" stroke="#ff2e88" stroke-width="3" stroke-linecap="round"/>
+        <line x1="704" y1="352" x2="788" y2="352" stroke="#ff2e88" stroke-width="3" stroke-linecap="round"/>
+        <text x="459" y="368" text-anchor="middle" font-family="Arial Narrow, Arial, sans-serif" font-size="43" font-weight="700" letter-spacing="17" fill="#9be7ff">CIDADE NEON</text>
+      </g>
+    </svg>
+    <div class="clShine"></div>
+  </div>
+  <div class="clCaption">CAPÍTULO 1 — SÓCIOS</div>
+</div>
+
+<button id="btnGarage">🔧 GARAGEM</button>
+<div id="garage" role="dialog" aria-label="Garagem da oficina">
+  <div class="sheet">
+    <h2>OFICINA NEON</h2>
+    <div class="sub">Compre carros, mude a cor e troque a placa. O que você compra fica seu — e fica salvo.</div>
+    <div class="cash" id="garageCash">$ 0</div>
+    <h3>CARROS</h3>
+    <div class="shopGrid" id="shopCars"></div>
+    <h3>COR DO CARRO <span style="color:#8dff9a">$150</span></h3>
+    <div class="sub" id="paintTarget">Pinta o carro que você está usando.</div>
+    <div class="swatches" id="shopColors"></div>
+    <h3>SERVIÇOS</h3>
+    <div class="shopGrid" id="shopServices"></div>
+    <button id="garageClose">FECHAR E VOLTAR PRA RUA</button>
+  </div>
+</div>
+</div><!-- /#appRoot: palco que cabe na área visível real -->
+
+<!-- GT NEON 6 — código do jogo modularizado em assets/js/ (mapa: assets/js/README.md).
+     Ordem importa: três.js primeiro, depois os módulos 01–18, todos com defer
+     (baixam em paralelo, executam em ordem depois do HTML, escopo global compartilhado). -->
+<script defer src="assets/three.min.js"></script>
+<script defer src="assets/js/01-nucleo.js"></script>
+<script defer src="assets/js/02-texturas.js"></script>
+<script defer src="assets/js/03-terreno-e-ruas.js"></script>
+<script defer src="assets/js/04-predios-e-props.js"></script>
+<script defer src="assets/js/05-mansao.js"></script>
+<script defer src="assets/js/06-personagens-e-carros.js"></script>
+<script defer src="assets/js/07-audio.js"></script>
+<script defer src="assets/js/08-estado-e-missoes.js"></script>
+<script defer src="assets/js/09-controles-e-fisica.js"></script>
+<script defer src="assets/js/10-jogador-e-direcao.js"></script>
+<script defer src="assets/js/11-mundo-vivo.js"></script>
+<script defer src="assets/js/12-combate-e-socio.js"></script>
+<script defer src="assets/js/13-missoes-secundarias-cenarios.js"></script>
+<script defer src="assets/js/14-missoes-secundarias-logica.js"></script>
+<script defer src="assets/js/15-camera-e-hud.js"></script>
+<script defer src="assets/js/16-cutscene-abertura.js"></script>
+<script defer src="assets/js/17-final-e-modo-foto.js"></script>
+<script defer src="assets/js/18-loop-principal.js"></script>
+</body>
+</html>
