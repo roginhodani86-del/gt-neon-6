@@ -182,6 +182,8 @@
             <div class="escCatPanel active" data-catpanel="graficos">
               <div class="escRow"><span>Qualidade: <b id="escQVal">…</b></span><span class="escQBar"><i id="escQFill"></i></span></div>
               <button class="escBtn" id="escGfx"><span>Gráficos</span><span class="val">…</span></button>
+              <button class="escBtn" id="escDeviceMode"><span>🖥️ Modo do aparelho (PC / Mobile / Automático)</span><span class="val">…</span></button>
+              <button class="escBtn" id="escDetail"><span>✨ Nível de detalhamento (Baixo/Médio/Alto/Ultra)</span><span class="val">…</span></button>
               <button class="escBtn" id="escMobileQuality"><span>📱 Qualidade no celular (automático = FPS estável + visual bom)</span><span class="val">…</span></button>
               <button class="escBtn" id="escFpsTarget"><span>🎯 Meta de FPS no celular</span><span class="val">…</span></button>
               <div class="escRow"><span id="mqRecEsc">…</span></div>
@@ -317,8 +319,18 @@
       <button class="menuBtn" id="hdrBtn" data-desc="HDR com exposição automática que reconhece a cena: pôr do sol, letreiro de neon, fachada de janela acesa e lanterna na cara fecham a exposição pra não estourar o branco; sombra e interior da mansão abrem pra enxergar o detalhe. Adaptação bem lenta e suave, igual ao olho — sem salto de brilho.">HDR — EXPOSIÇÃO AUTOMÁTICA: …</button>
       <button class="menuBtn" id="photoBtn" data-desc="Foto em qualidade máxima: força o modo ULTRA (bloom, reflexo, sombra e grama no talo) numa cena no gramado da mansão, sem HUD, pra baixar o PNG. Pode pesar em aparelho fraco — é só pra foto, não mexe no seu progresso.">📸 MODO FOTO — ULTRA MÁXIMO</button>
     </nav>
+    <div id="modeBox" aria-label="Modo do aparelho">
+      <div class="mqRow"><span class="mqLabel">🖥️ MODO</span>
+        <button class="modeChip" data-mode="auto" aria-pressed="true">AUTOMÁTICO</button><button class="modeChip" data-mode="pc" aria-pressed="false">MODO PC</button><button class="modeChip" data-mode="mobile" aria-pressed="false">MODO MOBILE</button>
+      </div>
+      <div class="mqRow"><span class="mqLabel">✨ DETALHE</span>
+        <button class="detailChip" data-detail="auto" aria-pressed="true">AUTO</button><button class="detailChip" data-detail="baixo" aria-pressed="false">BAIXO</button><button class="detailChip" data-detail="medio" aria-pressed="false">MÉDIO</button><button class="detailChip" data-detail="alto" aria-pressed="false">ALTO</button><button class="detailChip" data-detail="ultra" aria-pressed="false">ULTRA ⚠️</button>
+      </div>
+      <div id="modeRec" aria-live="polite"></div>
+    </div>
     <div id="mqBox" aria-label="Qualidade e meta de FPS no celular">
-      <div class="mqRow"><span class="mqLabel">📱 CELULAR</span>
+      <!-- qualidade antiga saiu do menu: a régua agora é MODO + DETALHE (ESC mantém) -->
+      <div class="mqRow" style="display:none"><span class="mqLabel">📱 CELULAR</span>
         <button class="mqChip" data-mq="auto" aria-pressed="true">AUTOMÁTICO</button><button class="mqChip" data-mq="leve" aria-pressed="false">LEVE</button><button class="mqChip" data-mq="mediano" aria-pressed="false">MEDIANO</button><button class="mqChip" data-mq="alta" aria-pressed="false">ALTA</button><button class="mqChip mqUltra" data-mq="ultra" aria-pressed="false">ULTRA ⚠️</button>
       </div>
       <div class="mqRow"><span class="mqLabel">🎯 META FPS</span>
@@ -696,6 +708,22 @@ Array.prototype.forEach.call(document.querySelectorAll(".mqChip"),function(b){
     });
     earlySettings({mobileQuality:b.getAttribute("data-mq"),gfx:"auto"});
     setDock(boot.stage,boot.pct,"Qualidade guardada — vale já nesta abertura.");
+  });
+});
+/* MODO/DETALHE antes do modulo 01: mesmo caminho da qualidade/meta —
+   sem isso os chips ficavam mortos durante o carregamento em etapas */
+[[".modeChip","data-mode","deviceMode","Modo guardado — vale já nesta abertura."],
+ [".detailChip","data-detail","detail","Detalhe guardado — vale já nesta abertura."]].forEach(function(cfg){
+  Array.prototype.forEach.call(document.querySelectorAll(cfg[0]),function(b){
+    b.addEventListener("click",function(e){
+      if(boot.stageDone>=2)return; /* modulo 01 ja ligou o seletor de verdade */
+      e.stopImmediatePropagation();boot.gestured=true;showMenu();
+      Array.prototype.forEach.call(document.querySelectorAll(cfg[0]),function(x){
+        var on=x===b;x.classList.toggle("on",on);x.setAttribute("aria-pressed",on?"true":"false");
+      });
+      var patch={};patch[cfg[2]]=b.getAttribute(cfg[1]);earlySettings(patch);
+      setDock(boot.stage,boot.pct,cfg[3]);
+    });
   });
 });
 Array.prototype.forEach.call(document.querySelectorAll(".fpsChip"),function(b){
