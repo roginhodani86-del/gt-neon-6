@@ -118,8 +118,13 @@ body.portraitBlocked #rotateGate{display:flex}
 .bigTitle .six{font-size:1.24em}
 .bigSub{font-family:"Arial Narrow",Arial,sans-serif;font-size:clamp(17px,4.8vw,27px);font-weight:700;letter-spacing:8px;color:#9be7ff;text-shadow:0 0 16px rgba(0,200,255,.9);margin-top:8px}
 .skipHint{position:absolute;left:0;right:0;bottom:calc(64px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));text-align:center;font-size:13px;letter-spacing:2px;color:rgba(255,255,255,.66)}9%{opacity:1}12%{opacity:.25}15%,100%{opacity:1}}
-#start{position:fixed;inset:0;z-index:10;display:block;background:#160a2e;transition:opacity .9s ease;overflow:hidden;font-family:"Arial Narrow","Liberation Sans Narrow",Arial,sans-serif}
-#start.gone{opacity:0;pointer-events:none}
+#start{position:fixed;inset:0;z-index:10;display:block;background:#160a2e;transition:opacity .9s ease,visibility 0s 0s;overflow:hidden;font-family:"Arial Narrow","Liberation Sans Narrow",Arial,sans-serif}
+/* menu escondido NÃO pode comer toque: pointer-events:none no pai não
+   desliga os filhos (botão/mqBox continuavam hit-testáveis por cima do
+   jogo e o arrasto da câmera caía neles, sobretudo em pé, onde o card
+   do menu cobre a tela quase toda — era a câmera morta na vertical) */
+#start.gone{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .9s ease,visibility 0s .9s}
+#start.gone *{pointer-events:none!important}
 .artBg{position:absolute;inset:0;overflow:hidden}
 .artBg img{width:100%;height:100%;object-fit:cover;object-position:center 42%;animation:artZoom 30s ease-in-out infinite alternate}
 @keyframes artZoom{from{transform:scale(1.02)}to{transform:scale(1.1) translateX(-1.2%)}}
@@ -173,8 +178,9 @@ body.introDone .anim{animation-delay:0s}
   #menuDesc{font-size:13.5px;margin-top:11px}
   .menuFoot{font-size:11px;letter-spacing:1.4px}
 }
-#loading{position:fixed;inset:0;z-index:20;background:#0d0221;display:flex;align-items:flex-end;justify-content:flex-start;overflow:hidden;font-family:"Arial Narrow",Arial,sans-serif;letter-spacing:4px;font-size:20px;transition:opacity .5s}
-#loading.gone{opacity:0;pointer-events:none}
+#loading{position:fixed;inset:0;z-index:20;background:#0d0221;display:flex;align-items:flex-end;justify-content:flex-start;overflow:hidden;font-family:"Arial Narrow",Arial,sans-serif;letter-spacing:4px;font-size:20px;transition:opacity .5s,visibility 0s 0s}
+#loading.gone{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .5s,visibility 0s .5s}
+#loading.gone *{pointer-events:none!important}
 .loadArt{position:absolute;inset:0;overflow:hidden;background:#000}
 .loadArt img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;animation:loadFade 12s ease-in-out infinite}
 .loadArt picture:nth-child(2) img{animation-delay:4s;object-position:50% 16%}
@@ -386,6 +392,17 @@ body.photoMode #rotateGate,body.photoMode #fsBar{display:none!important}
 .escBtn .val,.escRow .val{color:#d9f7e8;text-align:right;flex:none;max-width:52%}
 .escBtn:hover,.escBtn.sel,.escBtn:focus{background:#fff;color:#111;outline:none}
 .escBtn:hover .val,.escBtn.sel .val,.escBtn:focus .val{color:#111;font-weight:700}
+/* EXPERIMENTAIS estilo Minecraft: item com nome/descrição/peso + ATIVAR */
+.expItem{display:flex;justify-content:space-between;align-items:center;gap:18px;border-bottom:1px solid rgba(255,255,255,.09);padding:10px}
+.expInfo{display:flex;flex-direction:column;gap:2px;color:#fff;font-size:17px}
+.expInfo span{font-size:14px;color:rgba(255,255,255,.78);line-height:1.35}
+.expInfo em{font-style:normal;font-size:12.5px;letter-spacing:1.5px;color:#ffd23e}
+.expToggle{flex:none;width:auto;border:1px solid rgba(255,255,255,.35);border-radius:6px;padding:9px 16px;min-height:42px}
+.expToggle .val{max-width:none;font-weight:700;letter-spacing:1px}
+.expToggle.on{border-color:#2eff8a}
+.expConfirm{border:1px solid #ffd23e;background:rgba(60,44,4,.55);border-radius:8px;padding:12px 14px;margin:8px 0}
+.expConfirm p{margin:0 0 8px;color:#fff;font-size:16px;line-height:1.45}
+.expConfirmBtns{display:flex;flex-direction:column}
 .escQBar{flex:1;max-width:220px;height:8px;background:rgba(255,255,255,.22);margin-left:auto}
 .escQBar i{display:block;height:100%;width:50%;background:#2eff8a;transition:width .3s}
 .escPane{background:rgba(7,11,13,.62);height:100%;overflow-y:auto;touch-action:pan-y;scrollbar-width:none;padding:20px 26px}
@@ -681,7 +698,7 @@ body.portraitApp #phWeaponName{font-size:17px}
 body.portraitApp #phMoney{right:72px;min-width:118px}
 body.portraitApp #phMoneyVal{font-size:20px}
 body.portraitApp #phClock{left:10px;min-width:118px}
-body.portraitApp #phClockVal{font-size:15px}
+body.portraitApp #phClockVal{font-size:14.5px;letter-spacing:.4px}
 body.portraitApp #phWanted{right:72px;min-width:118px}
 body.portraitApp .abtn{font-size:12px;letter-spacing:0}
 
@@ -709,3 +726,114 @@ body.portraitApp .abtn{width:58px;height:58px}
 body.portraitApp .abtn.big{width:70px;height:70px}
 body.portraitApp #phHealth{left:146px;width:min(200px,42%)}
 body.portraitApp #sideHud{top:150px;max-width:72%}
+
+/* ---------- qualidade no celular: mediano legível (diretor 23/12) ----------
+   Seletor pequeno no menu principal antigo: qualidade + meta de FPS +
+   recomendado. No PC some (PC não muda). O canvas NÃO pixela mais no
+   mediano: upscale suave, HUD/minimapa DOM sempre nítidos. */
+body.pc #mqBox{display:none}
+body.mobile #c{image-rendering:auto}
+body.mobile.mq-leve #c{image-rendering:pixelated}
+#mqBox{margin-top:10px;width:min(492px,100%);background:rgba(9,4,20,.62);padding:8px 10px 7px;pointer-events:auto}
+.mqRow{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:2px 0}
+.mqLabel{font-size:12.5px;font-weight:700;letter-spacing:1.6px;color:#ffd23e;margin-right:4px;text-shadow:0 1px 5px #000;white-space:nowrap}
+.mqChip,.fpsChip{font-family:inherit;font-weight:700;font-size:12.5px;letter-spacing:.8px;color:rgba(255,255,255,.85);background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.22);padding:6px 9px;min-height:32px;cursor:pointer;text-transform:uppercase}
+.mqChip.on,.fpsChip.on{background:linear-gradient(90deg,#ff2e88,rgba(216,27,106,.9));color:#fff;border-color:#ffd23e;box-shadow:inset 0 -3px 0 #ffd23e}
+.mqChip:active,.fpsChip:active{transform:translateY(1px)}
+#mqRec{margin-top:6px;font-family:"Segoe UI",system-ui,Arial,sans-serif;font-size:13px;font-weight:700;line-height:1.4;color:#8dff9a;text-shadow:0 1px 6px #000}
+#mqWarn{font-family:"Segoe UI",system-ui,Arial,sans-serif;font-size:12px;font-weight:600;line-height:1.35;color:#ffe3f0;text-shadow:0 1px 6px #000}
+body.shortApp #mqBox{margin-top:6px;padding:5px 8px}
+body.shortApp .mqChip,body.shortApp .fpsChip{min-height:28px;padding:4px 7px;font-size:11.5px}
+body.shortApp #mqRec{font-size:11.5px;margin-top:3px}
+body.shortApp #mqWarn{display:none}
+body.tinyApp #mqRec{display:none}
+@media (max-width:640px){
+  #mqBox{width:100%}
+  .mqChip,.fpsChip{font-size:12px;padding:6px 7px}
+}
+/* menu principal no celular: compacto pra qualidade+meta+recomendado
+   caberem sem cortar no rodapé (NOVO JOGO continua visível) */
+@media (max-width:640px){
+  body.mobile .card{padding-bottom:52px}
+  body.mobile .logo{font-size:34px}
+  body.mobile .logoSub{font-size:11px;letter-spacing:5px;margin:2px 0 6px}
+  body.mobile .pitch{font-size:13px;line-height:1.35;margin-bottom:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  body.mobile .menuBtn{font-size:15px;min-height:38px;padding:6px 12px;letter-spacing:1.2px}
+  body.mobile #playBtn{font-size:18px}
+  body.mobile #lodBtn,body.mobile #hdrBtn{font-size:12.5px;line-height:1.25}
+  body.mobile #mqBox{margin-top:7px;padding:6px 8px}
+  body.mobile .mqLabel{font-size:11px;letter-spacing:1px}
+  body.mobile .mqChip,body.mobile .fpsChip{font-size:11.5px;min-height:28px;padding:5px 6px;letter-spacing:.4px}
+  body.mobile #mqRec{font-size:11.5px;margin-top:4px}
+  body.mobile #mqWarn{font-size:11px}
+  body.mobile #menuDesc,body.mobile #menuTip{display:none}
+  body.mobile #saveNote{font-size:12px;margin-top:4px}
+}
+
+/* ---------- abertura em etapas (diretor 23/12): menu antes do pesado ----------
+   #loading deixou de ser tela cheia congelada: virou dock de progresso REAL
+   sobre a abertura/menu. O menu continua clicável (pointer-events none no
+   dock, auto só nos botões do aviso de demora). */
+#loading{background:transparent;align-items:flex-end;justify-content:center;pointer-events:none;letter-spacing:normal;font-size:15px}
+.bootDock{position:relative;z-index:2;width:min(860px,calc(100vw - 24px));margin:0 12px calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));background:rgba(8,2,24,.86);border:1px solid rgba(255,210,62,.35);box-shadow:0 -8px 34px rgba(0,0,0,.55);padding:10px 14px 11px;font-family:"Arial Narrow",Arial,sans-serif;color:#fff}
+.bootTop{display:flex;align-items:center;gap:12px;min-height:26px}
+.bootLogo{font-family:"Arial Black",Arial,sans-serif;font-weight:900;font-style:italic;font-size:19px;white-space:nowrap;background:linear-gradient(180deg,#fff6c9,#ffb03a 36%,#ff2e88 70%,#8a3df0);-webkit-background-clip:text;background-clip:text;color:transparent}
+.bootLogo .six{font-size:1.15em}
+#bootStage{flex:1;font-size:16px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:#ffeef7;text-shadow:0 1px 6px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bootPct{font-size:18px;font-weight:700;color:#ffd23e;min-width:52px;text-align:right}
+.bootRing{width:22px;height:22px;border-width:3px}
+.bootDock .glBar{margin:7px 0 6px}
+#loadTip{font-family:"Segoe UI",system-ui,Arial,sans-serif;font-size:13.5px;font-weight:600;line-height:1.4;color:#cfe9ff}
+#bootWarn{margin-top:9px;background:rgba(90,52,0,.55);border:1px solid rgba(255,176,58,.65);padding:9px 11px;font-family:"Segoe UI",system-ui,Arial,sans-serif;font-size:14px;line-height:1.45;color:#fff3d6}
+#bootWarn b{color:#ffd23e}
+.bootWarnBtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.bootWarnBtns button{pointer-events:auto;font-family:"Arial Narrow",Arial,sans-serif;font-size:16px;font-weight:700;letter-spacing:2px;min-height:44px;padding:9px 16px;cursor:pointer;border:none;color:#fff;background:linear-gradient(90deg,#ff2e88,rgba(216,27,106,.88));box-shadow:inset 5px 0 0 #ffd23e}
+.bootWarnBtns #bootWait{background:rgba(255,255,255,.14);box-shadow:inset 5px 0 0 #9be7ff}
+body.booting .menuFoot{opacity:0}
+body.booting .card{padding-bottom:104px}
+body.booting .skipHint{bottom:calc(168px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+@media (max-width:640px){
+  .bootDock{padding:8px 11px 9px}
+  .bootLogo{display:none}
+  #bootStage{font-size:13.5px;letter-spacing:1px}
+  #bootPct{font-size:16px;min-width:44px}
+  #loadTip{font-size:12.5px}
+  body.booting .card{padding-bottom:132px}
+}
+/* TV/aparelho fraco com teto mediano: seletor de qualidade aparece igual
+   ao celular (sem virar interface de toque), canvas sem pixelar no mediano */
+body.pc.capped-device #mqBox{display:block}
+body.capped-device #c{image-rendering:auto}
+body.capped-device.mq-leve #c{image-rendering:pixelated}
+/* dock compacto e fora dos seletores: direita no desktop, só etapa+barra
+   (nota só quando há pedido guardado ou aviso) */
+#loading{justify-content:flex-end}
+.bootDock{width:min(600px,calc(100vw - 24px));margin-right:16px;padding:8px 14px 9px}
+#loadTip{display:none}
+body.boot-queued #loadTip{display:block}
+body.booting .card{padding-bottom:76px}
+@media (max-width:640px){
+  .bootDock{width:calc(100vw - 20px);margin-right:10px}
+  #bootStage{font-size:12.5px;letter-spacing:.5px}
+  .bootRing{display:none}
+  body.booting .card{padding-bottom:84px}
+}
+/* menu com teto mediano (TV/fraco) em tela baixa: compacta pra recomendação
+   não cair embaixo do rodapé — NOVO JOGO e seletores continuam visíveis */
+@media (max-height:1000px){
+  body.capped-device .pitch{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:10px}
+  body.capped-device #menuTip{display:none}
+  body.capped-device .menuBtn{min-height:42px;padding:7px 14px}
+  body.capped-device .logo{font-size:clamp(38px,5vw,64px)}
+}
+/* dock de abertura opaco (print 24/12): texto do menu não atravessa o
+   aviso; no erro final, some o texto secundário atrás do dock pra tela
+   não virar aquela massa embaralhada — menu e TENTAR DE NOVO ficam. */
+.bootDock{background:#080218}
+#bootWarn{background:#402400}
+body.boot-error #menuTip,body.boot-error #menuDesc,body.boot-error .menuFoot{display:none}
+body.boot-error .card{padding-bottom:240px}
+@media (max-width:640px){
+  body.boot-error .card{padding-bottom:260px}
+  body.boot-error #mqBox{opacity:.25}
+}
