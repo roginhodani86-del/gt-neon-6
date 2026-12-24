@@ -1,5 +1,5 @@
 /* ============================================================
-   GT NEON 6 — Cidade Neon · módulo 12 de 18
+   GT NEON 6 — Cidade Neon · módulo 12 de 19
    Combate e sócio
    ------------------------------------------------------------
    Ordens pro sócio, roda de armas, mira, cobertura, soco e props dinâmicos.
@@ -90,7 +90,7 @@ function updatePartnerOrder(dt){
     if(!PARTNER_ORDER.car&&!P.inCar&&!SIDE.active){
       var best=null,bd=16;
       cars.forEach(function(c){
-        if(c.mode==='police'||c.mode==='roadblock'||c===heroCar||c.owner==='player')return;
+        if(c.mode==='police'||c.mode==='roadblock'||c===heroCar||c.owner==='player'||c.wrecked)return;
         var d=dist2d(P.partner.position.x,P.partner.position.z,c.x,c.z);
         if(d<bd){bd=d;best=c;}
       });
@@ -256,7 +256,7 @@ function updateAimCover(dt){
         var dot=((x-camera.position.x)*dir.x+(z-camera.position.z)*dir.z)/Math.max(1,d);
         if(dot>0.72){bd=d;best={x:x,z:z,obj:obj};}
       }
-      peds.forEach(function(ped){if(ped.state!=='down')consider(ped.mesh.position.x,ped.mesh.position.z,ped);});
+      peds.forEach(function(ped){if(!ped.densityOff&&ped.state!=='down')consider(ped.mesh.position.x,ped.mesh.position.z,ped);});
       if(typeof SIDE!=='undefined')SIDE.actors.forEach(function(a){if(!a.dead)consider(a.x,a.z,a);});
       police.forEach(function(c){consider(c.x,c.z,c);});
       AIM.target=best;
@@ -343,7 +343,7 @@ function resolvePunch(){
   /* pedestre */
   var bestPed=null,bpd=2.9;
   peds.forEach(function(ped){
-    if(ped.state==='down')return;
+    if(ped.densityOff||ped.state==='down')return;
     var d=inFront(ped.mesh.position.x,ped.mesh.position.z,2.9);
     if(d>=0&&d<bpd){bpd=d;bestPed=ped;}
   });
@@ -379,7 +379,7 @@ function resolvePunch(){
   if(bestCar){
     playSample('crash',0.55,false,0,0,1.6,0.2);
     var side=carSideFrom(bestCar,P.x,P.z);
-    applyCarDamage(bestCar,side,7,P.x,P.z);
+    applyCarDamage(bestCar,side,7,P.x,P.z,'punch'); /* cotovelada trinca o vidro (ITEM 01) */
     bestCar.rollVel=(bestCar.rollVel||0)+(side==='left'?0.55:side==='right'?-0.55:0.25);
     if(Math.random()<0.65)sfx('horn'); /* alarme do carro */
     P.shake=Math.max(P.shake,0.22);
@@ -404,6 +404,11 @@ function pedKnock(ped,fromX,fromZ,power){
 }
 function pedReact(ped,fromX,fromZ,kind){
   if(ped.state==='down')return;
+  if(ped.isCop){ /* policial não foge nem se rende: persegue */
+    ped.state='cop';
+    if(P.wanted<6){P.crimeCd=0;addWanted(1,'Você mexeu com a polícia!');}
+    return;
+  }
   if(ped.personality===undefined)
     ped.personality=pick(['flee','flee','caller','brave','flee','caller']);
   ped.threatX=fromX;ped.threatZ=fromZ;
@@ -421,6 +426,7 @@ function pedReact(ped,fromX,fromZ,kind){
 function crimeWitness(x,z,radius,kind){
   var witnesses=0;
   peds.forEach(function(ped){
+    if(ped.densityOff)return;
     var d=dist2d(ped.mesh.position.x,ped.mesh.position.z,x,z);
     if(d<radius&&ped.state!=='down'){
       witnesses++;

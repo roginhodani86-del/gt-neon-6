@@ -1,5 +1,5 @@
 /* ============================================================
-   GT NEON 6 — Cidade Neon · módulo 05 de 18
+   GT NEON 6 — Cidade Neon · módulo 05 de 19
    Mansão da Lúcia
    ------------------------------------------------------------
    Interior jogável da mansão.
@@ -14,8 +14,10 @@
 (function buildMansion(){
   var mx=MANSION.x,mz=MANSION.z;
   PIER_DECKS.push({x:mx,z:mz,hw:MANSION.hw,hd:MANSION.hd,rot:0,y:0.18});
-  var matWall=new THREE.MeshStandardMaterial({color:0xf6e8ee,roughness:.85});
-  var matWallIn=new THREE.MeshStandardMaterial({color:0xffeef4,roughness:.9});
+  var matWall=new THREE.MeshStandardMaterial({map:wallTex,bumpMap:wallTex,bumpScale:0.08,color:0xf6e8ee,roughness:.85});
+  matWall.userData.parallaxKind='wall';
+  var matWallIn=new THREE.MeshStandardMaterial({map:wallTex,bumpMap:wallTex,bumpScale:0.06,color:0xffeef4,roughness:.9});
+  matWallIn.userData.parallaxKind='wall';
   var matTrim=new THREE.MeshStandardMaterial({color:0xff2e88,roughness:.55,emissive:0xff2e88,emissiveIntensity:.35});
   var floorTex=canvasTex(256,256,function(g){
     g.fillStyle='#b98a5e';g.fillRect(0,0,256,256);
@@ -34,6 +36,7 @@
   });
   floorTex.repeat.set(6,4);
   var matFloor=new THREE.MeshStandardMaterial({map:floorTex,bumpMap:floorTex,bumpScale:0.15,roughness:.48,envMapIntensity:.7});
+  matFloor.userData.parallaxKind='floor';
   var matDark=new THREE.MeshStandardMaterial({color:0x2c2438,roughness:.7});
   var matGlassM=(PERF.weak||PERF.mid)
     ?new THREE.MeshStandardMaterial({color:0xffd9b0,roughness:.18,metalness:.2,transparent:true,opacity:.42,emissive:0xff9a50,emissiveIntensity:.38})
@@ -96,6 +99,12 @@
   wall(1.7,0.85,4.6,mx-5.9,0.6,mz-0.4,matSofa);
   [-4.4,-2,0.4].forEach(function(off){box(1.9,0.32,1.35,new THREE.MeshStandardMaterial({color:pick([0xff2e88,0xffd23e,0x22d3ee]),roughness:1}),mx+off,1.12,mz+1.7).castShadow=false;});
   wall(3.2,0.5,1.5,mx-2,0.42,mz-1.6,matDark);
+  /* sombra de contato dos móveis (diretor: tudo tem que ter sombra —
+     sem mapa de sombra no modo reduzido o sofá flutuava no tapete) */
+  [[7.6,3.4,-2,1.3],[2.8,5.6,-5.9,-0.4],[4.2,2.6,-2,-1.6],
+   [5.2,4.4,-9.7,-5.6],[5.4,3.4,7.5,4.6],[2.6,9.4,11.1,-2.5]].forEach(function(b){
+    var fb=makeBlob(b[0],b[1],0.34);fb.position.set(mx+b[2],0.26,mz+b[3]);worldGroup.add(fb);
+  });
   var tv=box(6.8,3.1,0.18,new THREE.MeshBasicMaterial({color:0x1a3a6e}),mx-2,2.9,mz-7.15);tv.castShadow=false;
   var tvGlow=box(6.2,2.55,0.06,new THREE.MeshBasicMaterial({color:0xff7ab8}),mx-2,2.9,mz-7.02);tvGlow.castShadow=false;
   box(2.2,1.5,0.05,new THREE.MeshBasicMaterial({color:0xffd23e}),mx-3.6,3.3,mz-6.98).castShadow=false;

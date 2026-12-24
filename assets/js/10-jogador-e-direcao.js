@@ -1,5 +1,5 @@
 /* ============================================================
-   GT NEON 6 — Cidade Neon · módulo 10 de 18
+   GT NEON 6 — Cidade Neon · módulo 10 de 19
    Jogador e direção
    ------------------------------------------------------------
    Update a pé, direção de veículos, trânsito e IA da polícia.
@@ -151,6 +151,7 @@ function updateOnFoot(dt,time){
 
 /* ================= update: driving ================= */
 function surfaceAt(x,z){
+  if(typeof expansionSurface==='function'){var es=expansionSurface(x,z);if(es)return es;}
   var gh=groundHeight(x,z),th=terrainHeight(x,z);
   if(distHighways(x,z)<0.4)return gh>th+0.8?'pier':'asphalt'; /* Avenida da Praia é asfalto, não areia */
   if(gh>th+0.8)return 'pier';
@@ -214,7 +215,9 @@ function updateDriving(dt,time){
   if(car.health<25&&!car._wreckWarned){car._wreckWarned=true;toast('💨 CARRO DETONADO','Motor morrendo — leva pra Oficina Neon antes que pare de vez',2800);}
   if(car.health>60)car._wreckWarned=false;
   var maxF=carMaxSpeed(car)*(turbo?1.35:1)*(1-0.55*flatTire)*surfGrip*wreckF;
-  if(throttle>0)car.speed+=throttle*(turbo?26:17)*(surf==='sand'?0.6:surf==='grass'?0.78:1)*dt*(1-Math.max(0,car.speed)/ (maxF*1.25));
+  /* escapamento dinâmico: nível 2+ o motor tosse e perde força no engasgo */
+  var misfireF=(typeof carMisfireFactor==='function')?carMisfireFactor(car,elapsed):1;
+  if(throttle>0)car.speed+=throttle*misfireF*(turbo?26:17)*(surf==='sand'?0.6:surf==='grass'?0.78:1)*dt*(1-Math.max(0,car.speed)/ (maxF*1.25));
   else if(throttle<0){
     if(car.speed>1)car.speed+=throttle*30*dt;       /* brake */
     else car.speed+=throttle*11*dt;                  /* reverse */
@@ -257,6 +260,41 @@ function updateDriving(dt,time){
       car.speed*=-0.15;
       break;
     }
+    /* BOMBA DE COMBUSTÍVEL primeiro (bug do diretor: a checagem ficava
+       DEPOIS da colisão genérica — o colisor da bomba empurrava o carro
+       pra fora, o break da batida pulava o resto do frame e a distância
+       do centro do carro nunca chegava no limite: nunca explodia).
+       Agora testa os círculos da frente/trás/centro do carro contra a
+       bomba antes de qualquer empurrão. */
+    if(typeof FUEL_PUMPS!=='undefined'&&Math.abs(car.speed)>0.8){
+      var bpOff=Math.max(0.55,car.dims.len/2-1.05),bpR=car.dims.wid/2+0.26;
+      for(var fp=0;fp<FUEL_PUMPS.length;fp++){
+        var pump=FUEL_PUMPS[fp];
+        if(!pump.alive)continue;
+        var pumpHit=false;
+        [-bpOff,0,bpOff].forEach(function(off){
+          if(dist2d(car.x+Math.sin(car.heading)*off,car.z+Math.cos(car.heading)*off,pump.x,pump.z)<bpR+0.5)pumpHit=true;
+        });
+        if(!pumpHit)continue;
+        if(Math.abs(car.speed)>2.2){
+          applyCarDamage(car,carSideFrom(car,pump.x,pump.z),55,pump.x,pump.z);
+          startSlowmo(2.8,0.16);
+          explodePump(pump,true);
+          car.speed*=0.25;
+        }else if(!pump.nudgeCd||elapsed>pump.nudgeCd){
+          /* encostou devagar: não explode na hora, mas amassa e vaza —
+             insistir na pancada derruba a bomba igual GTA */
+          pump.nudgeCd=elapsed+0.6;
+          pump.hp-=Math.abs(car.speed)*16;
+          sfx('crash');P.shake=Math.max(P.shake,0.35);
+          spawnPuff(pump.x,groundHeight(pump.x,pump.z)+1.1,pump.z,
+            {color:0xffd98a,size:0.5,vy:1.4,life:0.7,opacity:0.8,grow:1.6,additive:true});
+          if(pump.hp<=0){startSlowmo(2.8,0.16);explodePump(pump,true);}
+          else toast('⛽ CUIDADO!','A bomba tá vazando combustível…',2000);
+        }
+        break;
+      }
+    }
     /* collision: two circles (tamanho real do veículo: moto fina, food truck largo) */
     var before={x:car.x,z:car.z};
     var probeOff=Math.max(0.55,car.dims.len/2-1.05),probeR=car.dims.wid/2+0.26;
@@ -268,31 +306,26 @@ function updateDriving(dt,time){
       }
     });
     var moved=dist2d(before.x,before.z,car.x,car.z);
+    /* detector de batidas: encostar/raspar devagar é só arranhão no
+       ponto exato (amount baixo cai no tier scratch), não é batida */
+    if(moved>0.10&&Math.abs(car.speed)>0.9&&Math.abs(car.speed)<=4.4&&car.crashCd<=0){
+      car.crashCd=0.55;
+      var spx=car.x-before.x,spz=car.z-before.z;
+      applyCarDamage(car,carSideFrom(car,car.x-spx*4,car.z-spz*4),
+        Math.abs(car.speed)*0.95,car.x+spx*4,car.z+spz*4,undefined,1);
+    }
     if(moved>0.3&&Math.abs(car.speed)>4&&car.crashCd<=0){
       car.crashCd=0.7;sfx('crash');crashBanter();P.shake=Math.min(1,Math.abs(car.speed)/26);
       /* amassa o lado que bateu: frente/esquerdo/direito/trás, igual GTA */
       var pushX=car.x-before.x,pushZ=car.z-before.z;
       var hitSide=carSideFrom(car,car.x-pushX*4,car.z-pushZ*4);
-      applyCarDamage(car,hitSide,Math.abs(car.speed)*0.95,car.x+pushX*4,car.z+pushZ*4);
+      applyCarDamage(car,hitSide,Math.abs(car.speed)*0.95,car.x+pushX*4,car.z+pushZ*4,undefined,1); /* parede/prédio: dureza máxima */
       if(Math.abs(car.speed)>17)damage(6);
       /* batida lateral forte em velocidade pode capotar */
       if((hitSide==='left'||hitSide==='right')&&Math.abs(car.speed)>15)
         car.rollVel+=(hitSide==='left'?1:-1)*Math.abs(car.speed)*0.09;
       car.speed*=-0.22;
       break; /* bateu: não continua empurrando o resto do frame */
-    }
-    /* bater na bomba de combustível EXPLODE e mata em câmera lenta */
-    if(typeof FUEL_PUMPS!=='undefined'&&Math.abs(car.speed)>3.2){
-      for(var fp=0;fp<FUEL_PUMPS.length;fp++){
-        var pump=FUEL_PUMPS[fp];
-        if(pump.alive&&dist2d(car.x,car.z,pump.x,pump.z)<2.35){
-          applyCarDamage(car,carSideFrom(car,pump.x,pump.z),55);
-          startSlowmo(2.8,0.16);
-          explodePump(pump,true);
-          car.speed*=0.25;
-          break;
-        }
-      }
     }
   }
   car.crashCd-=dt;
@@ -322,10 +355,13 @@ function updateDriving(dt,time){
       if(dist2d(car.x,car.z,o.x,o.z)<touchD*0.92){car.speed*=0.55;if(o.speed)o.speed*=0.7;}
       if(o.mode==='parked'||o.mode==='roadblock')
         o.mesh.position.set(o.x,groundHeight(o.x,o.z),o.z);
-      if(Math.abs(car.speed)>7&&car.crashCd<=0){
-        car.crashCd=0.8;sfx('crash');crashBanter();P.shake=0.7;
-        applyCarDamage(o,carSideFrom(o,car.x,car.z),14,car.x,car.z);
-        applyCarDamage(car,carSideFrom(car,o.x,o.z),10,o.x,o.z);
+      if(Math.abs(car.speed)>3.2&&car.crashCd<=0){
+        car.crashCd=0.8;
+        if(Math.abs(car.speed)>7){sfx('crash');crashBanter();P.shake=0.7;}
+        /* força pela velocidade de impacto; carro amassa (dureza 0,72),
+           não é parede — encostão vira arranhão nos dois */
+        applyCarDamage(o,carSideFrom(o,car.x,car.z),Math.abs(car.speed)*0.95,car.x,car.z,undefined,0.72);
+        applyCarDamage(car,carSideFrom(car,o.x,o.z),Math.abs(car.speed)*0.8,o.x,o.z,undefined,0.72);
         if(o.mode==='traffic')o.cruise=Math.min(o.cruise||10,5);
         P.crimeCd=0;addWanted(1,'Você bateu em outro carro!');
         car.speed*=0.45;
@@ -449,6 +485,7 @@ function pointInCollider(x,z,pad){
   var near=collidersNear(x,z);
   for(var i=0;i<near.length;i++){
     var c=near[i];
+    if(c.densityFrac&&c.densityFrac>mobileDensityFrac()+0.001)continue;
     if(Math.abs(x-c.x)<c.hw+pad&&Math.abs(z-c.z)<c.hd+pad)return true;
   }
   return false;
@@ -507,6 +544,18 @@ function driveAI(car,tx,tz,dt,cruise,avoid){
   for(var ai=0;ai<aiSteps;ai++){
     car.x+=Math.sin(car.heading)*car.speed*(dt/aiSteps);
     car.z+=Math.cos(car.heading)*car.speed*(dt/aiSteps);
+    /* viatura/sócio batendo na bomba também explode (antes só o jogador,
+       e nem ele — ver bug da checagem depois da colisão) */
+    if(typeof FUEL_PUMPS!=='undefined'&&Math.abs(car.speed)>3){
+      var aiPumpHit=false;
+      for(var ap=0;ap<FUEL_PUMPS.length;ap++){
+        var aPump=FUEL_PUMPS[ap];
+        if(aPump.alive&&dist2d(car.x,car.z,aPump.x,aPump.z)<2.6){
+          explodePump(aPump,false);car.speed*=0.3;aiPumpHit=true;break;
+        }
+      }
+      if(aiPumpHit)break;
+    }
     var aiHit=false;
     var aiOff=Math.max(0.55,(car.dims?car.dims.len:4.9)/2-1.05);
     var aiR=(car.dims?car.dims.wid:2.1)/2+0.26;
@@ -533,7 +582,8 @@ function updateTraffic(dt){
       if(car._parkKey!==pk){car._parkKey=pk;alignCarToTerrain(car,0,0);}
     }
     if(car.mode==='partner')return; /* sócio despistando dirige no módulo dele */
-    if(car.mode!=='traffic')return;
+    if(car.mode!=='traffic'||car.wrecked)return;
+    if(!car.path||!car.path.length){car.mode='parked';car.speed=0;return;} /* sem rota: estaciona, nunca quebra o frame */
     if(!car.pathSmooth)car.pathSmooth=smoothLoop(car.path);
     var pts=car.pathSmooth;
     /* ponto mais perto + lookahead pela velocidade: condução em curva */
@@ -556,7 +606,7 @@ function updateTraffic(dt){
     var aheadX=car.x+Math.sin(car.heading)*7,aheadZ=car.z+Math.cos(car.heading)*7;
     for(var pi=0;pi<peds.length;pi++){
       var ped=peds[pi];
-      if(ped.state!=='down'&&dist2d(aheadX,aheadZ,ped.mesh.position.x,ped.mesh.position.z)<3.6){
+      if(!ped.densityOff&&ped.state!=='down'&&dist2d(aheadX,aheadZ,ped.mesh.position.x,ped.mesh.position.z)<3.6){
         cruise=Math.min(cruise,1.6);break;
       }
     }
@@ -577,6 +627,8 @@ function spawnPolice(){
   police.push(car);
 }
 function updatePolice(dt,time){
+  /* viatura explodida vira destroço e sai da perseguição (outra assume) */
+  for(var wi=police.length-1;wi>=0;wi--)if(police[wi].wrecked)police.splice(wi,1);
   var want=[0,1,2,2,3,4,5][clamp(P.wanted,0,6)]; /* polícia mais fácil: menos viatura por estrela */
   while(police.length<want)spawnPolice();
   while(police.length>want){

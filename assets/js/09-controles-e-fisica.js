@@ -1,5 +1,5 @@
 /* ============================================================
-   GT NEON 6 — Cidade Neon · módulo 09 de 18
+   GT NEON 6 — Cidade Neon · módulo 09 de 19
    Controles e física
    ------------------------------------------------------------
    Teclado, mouse, toque, joystick e helpers de física/colisão.
@@ -50,8 +50,17 @@ function updateWheel(){
 function toggleWheel(force){
   var want=force!==undefined?force:!WHEEL.open;
   if(want&&(!P.started||P.dead||P.inCar||escOpen||garageOpen))want=false;
+  var wasOpen=WHEEL.open;
   WHEEL.open=want;WHEEL.timer=0;
-  if(want){WHEEL.sel=WEAPON_ORDER.indexOf(currentWeapon());COVER.on=false;updateWheel();}
+  if(want){
+    WHEEL.sel=WEAPON_ORDER.indexOf(currentWeapon());COVER.on=false;updateWheel();
+    /* pedido do diretor: Q destrava o mouse pra escolher a arma clicando */
+    if(document.pointerLockElement){suppressLockEsc=true;document.exitPointerLock();}
+  }else if(wasOpen&&P.started&&!P.dead&&!escOpen&&!garageOpen&&typeof lockMouse==='function'){
+    /* escolheu: tenta travar de novo (se o navegador barrar pelo cooldown,
+       o próximo clique na tela trava, como sempre) */
+    setTimeout(function(){if(!WHEEL.open)lockMouse();},60);
+  }
   $('wheel').classList.toggle('on',want);
 }
 
@@ -178,18 +187,28 @@ bindButton('btnCam','cam',function(){if(P.started)cycleCam();});
    enquanto o primeiro fica no joystick. */
 var camDragUntil=0; /* segura o alinhamento automático do carro após arrastar */
 (function(){
-  var dragging=false,lx=0,ly=0,pid=null;
+  var dragging=false,lx=0,ly=0,pid=null,lastT=0;
   var downT=0,downX=0,downY=0,moved=0;
   function isControl(t){
-    return !!(t&&t.closest&&t.closest('button,#joy,#start,#escMenu,#garage,#wheel,#partnerBar,#intro,#rotateGate,input,select,textarea,a'));
+    return !!(t&&t.closest&&t.closest('button,#joy,#mapWrap,#fsBar,#start,#escMenu,#garage,#wheel,#partnerBar,#intro,#rotateGate,input,select,textarea,a'));
   }
+  function resetDrag(){dragging=false;pid=null;if(typeof keys!=='undefined')keys.MouseDown=false;}
   window.addEventListener('pointerdown',function(e){
-    if(dragging||mouseLocked)return;
+    if(mouseLocked)return; /* trava de mouse ativa: quem gira é o mousemove */
+    /* dedo que sumiu sem pointerup (gesto do sistema, dedo saiu do
+       webview) não pode matar a câmera pra sempre: arrasto parado há
+       mais de 1,5s é considerado perdido e o toque novo assume */
+    if(dragging&&performance.now()-lastT>1500)resetDrag();
+    if(dragging)return;
+    if(e.pointerType==='mouse'&&e.button!==0&&e.button!==2)return;
     if(typeof P==='undefined'||!P.started||P.dead)return;
     if(typeof CUT!=='undefined'&&CUT.active)return;
+    if(typeof SAD!=='undefined'&&SAD.active)return;
     if(escOpen||garageOpen||isControl(e.target))return;
+    if(typeof WHEEL!=='undefined'&&WHEEL.open)return;
+    if(typeof partnerBarOpen!=='undefined'&&partnerBarOpen)return;
     dragging=true;pid=e.pointerId;lx=e.clientX;ly=e.clientY;
-    downT=performance.now();downX=e.clientX;downY=e.clientY;moved=0;
+    downT=lastT=performance.now();downX=e.clientX;downY=e.clientY;moved=0;
     keys.MouseDown=true;camDragUntil=performance.now()+1400;
     if(e.pointerType==='touch')e.preventDefault();
   },{passive:false});
@@ -202,7 +221,7 @@ var camDragUntil=0; /* segura o alinhamento automático do carro após arrastar 
     var sens=IS_TOUCH?(isPortrait()?0.0078:0.0062):0.0052;
     camYaw-=dx*sens;
     camPitch=clamp(camPitch+dy*(IS_TOUCH?0.005:0.004),0.06,1.15);
-    lx=e.clientX;ly=e.clientY;
+    lx=e.clientX;ly=e.clientY;lastT=performance.now();
     camDragUntil=performance.now()+1400;
     if(e.pointerType==='touch')e.preventDefault();
   },{passive:false});
@@ -214,8 +233,11 @@ var camDragUntil=0; /* segura o alinhamento automático do carro após arrastar 
       btnFlags.jump=true;setTimeout(function(){btnFlags.jump=false;},180);
     }
   }
-  window.addEventListener('pointerup',endDrag);
-  window.addEventListener('pointercancel',endDrag);
+  /* captura: soltar o dedo em cima de um botão não pode prender o arrasto */
+  window.addEventListener('pointerup',endDrag,true);
+  window.addEventListener('pointercancel',endDrag,true);
+  window.addEventListener('blur',resetDrag);
+  document.addEventListener('visibilitychange',function(){if(document.hidden)resetDrag();});
 })();
 function inputVector(){
   var x=joyVec.x,y=joyVec.y;
@@ -294,7 +316,11 @@ function toggleCar(){
     sfx('door');updateTouchLabels();
   }else{
     var car2=nearestCar(5.4);
-    if(!car2)return;
+    if(!car2){
+      var wreckNear=cars.some(function(c){return c.wrecked&&dist2d(P.x,P.z,c.x,c.z)<5.4;});
+      if(wreckNear)toast('💥 DESTROÇO','Esse veículo explodiu — não anda mais, sócio',2400);
+      return;
+    }
     if(car2.mode==='traffic'&&Math.abs(car2.speed)>10){
       toast('MUITO RÁPIDO!','Espera ele frear no semáforo pra roubar em movimento',2200);
       return;
@@ -363,7 +389,9 @@ function collideBoundary(obj,r){
       var a=northWall[i],b=northWall[i+1];
       if(obj.x>=a[0]&&obj.x<=b[0]){
         var wz=lerp(a[1],b[1],(obj.x-a[0])/(b[0]-a[0]));
-        if(obj.z<wz)obj.z=wz;
+        /* só barra quem vem do sul: quem já passou pela brecha da rodovia
+           e tá nas terras do norte não é teleportado de volta */
+        if(obj.z<wz&&obj.z>wz-28)obj.z=wz;
         break;
       }
     }
@@ -375,7 +403,7 @@ function collideBoundary(obj,r){
       var c=swWall[j],d=swWall[j+1];
       if(obj.z>=c[0]&&obj.z<=d[0]){
         var wx=lerp(c[1],d[1],(obj.z-c[0])/(d[0]-c[0]));
-        if(obj.x<wx)obj.x=wx;
+        if(obj.x<wx&&obj.x>wx-28)obj.x=wx;
         break;
       }
     }
@@ -419,6 +447,8 @@ function collideCircle(obj,r){
   var near=collidersNear(obj.x,obj.z);
   for(var i=0;i<near.length;i++){
     var c=near[i];
+    if(c.pump&&!c.pump.alive)continue; /* bomba explodida não é parede invisível */
+    if(c.densityFrac&&c.densityFrac>mobileDensityFrac()+0.001)continue; /* arvore/pedra cortada pelo degrau: sem parede invisivel */
     var dx=obj.x-c.x,dz=obj.z-c.z;
     if(Math.abs(dx)>c.hw+r+2||Math.abs(dz)>c.hd+r+2)continue;
     var nx=clamp(obj.x,c.x-c.hw,c.x+c.hw),nz=clamp(obj.z,c.z-c.hd,c.z+c.hd);
@@ -513,7 +543,8 @@ function atMapLimit(){
     for(var i=0;i<NORTH_WALL.length-1;i++){
       var a=NORTH_WALL[i],b=NORTH_WALL[i+1];
       if(P.x>=a[0]&&P.x<=b[0]){
-        if(P.z<=lerp(a[1],b[1],(P.x-a[0])/(b[0]-a[0]))+0.7)return true;
+        var wz2=lerp(a[1],b[1],(P.x-a[0])/(b[0]-a[0]));
+        if(P.z<=wz2+0.7&&P.z>wz2-28)return true; /* norte da brecha não reseta */
         break;
       }
     }
@@ -522,7 +553,8 @@ function atMapLimit(){
     for(var j=0;j<SW_WALL.length-1;j++){
       var c=SW_WALL[j],d=SW_WALL[j+1];
       if(P.z>=c[0]&&P.z<=d[0]){
-        if(P.x<=lerp(c[1],d[1],(P.z-c[0])/(d[0]-c[0]))+0.7)return true;
+        var wx2=lerp(c[1],d[1],(P.z-c[0])/(d[0]-c[0]));
+        if(P.x<=wx2+0.7&&P.x>wx2-28)return true;
         break;
       }
     }
@@ -539,7 +571,7 @@ function checkMapLimit(){
   if(!atMapLimit())return;
   mapResetting=true;
   var f=$('fadeBlack');f.style.transition='opacity .38s ease';f.classList.add('on');
-  toast('🧭 LIMITE DO MAPA','O norte fica pra depois, sócio — reset pra mansão',3200);
+  toast('🧭 LIMITE DO MAPA','Daqui não passa, sócio — reset pra mansão',3200);
   setTimeout(function(){
     /* o carro atual vai junto e estaciona na frente da mansão;
        o player nasce dentro dela, com o sócio do lado */
@@ -572,4 +604,19 @@ function checkMapLimit(){
 function syncMeshes(dt){
   P.mesh.position.set(P.x,P.y,P.z);
   P.mesh.rotation.y=P.heading;
+  /* sombra de contato do jogador fica no chão no pulo (não sobe junto) */
+  var blob=P.mesh.userData&&P.mesh.userData.blob;
+  if(blob){
+    if(blob.userData.groundY===undefined)blob.userData.groundY=blob.position.y;
+    var air=Math.max(0,P.jumpY||0);
+    blob.position.y=blob.userData.groundY-air;
+    var entry=blob.userData.blobEntry;
+    if(entry){
+      var k=clamp(1-air*0.35,0.4,1);
+      if(Math.abs((entry.airK===undefined?1:entry.airK)-k)>0.02){
+        entry.airK=k;
+        entry.mat.opacity=clamp(entry.base*contactShadowFactor()*k,0,0.92);
+      }
+    }
+  }
 }

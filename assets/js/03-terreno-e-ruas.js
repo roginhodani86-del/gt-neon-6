@@ -1,5 +1,5 @@
 /* ============================================================
-   GT NEON 6 — Cidade Neon · módulo 03 de 18
+   GT NEON 6 — Cidade Neon · módulo 03 de 19
    Terreno e ruas
    ------------------------------------------------------------
    Terreno com relevo, mar, grade de ruas, rodovias, pontes, marina e floresta.
@@ -95,7 +95,9 @@
       g.fillRect(rand(0,256),rand(0,256),rand(1,2.2),rand(1,2.2));} /* grao de terra/areia/pedra */
   });
   detailTex.repeat.set(170,88);
-  var terrain=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:detailTex,bumpMap:detailTex,bumpScale:0.32,vertexColors:true,roughness:.94,envMapIntensity:.38}));
+  var terrainMat=new THREE.MeshStandardMaterial({map:detailTex,bumpMap:detailTex,bumpScale:0.32,vertexColors:true,roughness:.94,envMapIntensity:.38});
+  terrainMat.userData.parallaxKind='terrain';
+  var terrain=new THREE.Mesh(geo,terrainMat);
   terrain.receiveShadow=true;worldGroup.add(terrain);
   /* alturas dos vértices pra física apoiar exatamente na malha desenhada */
   var ghArr=new Float32Array(pos.count);
@@ -131,6 +133,14 @@
    mansao, gramado do calcadao, praca e margens. Contagem pelo teto do
    detector; blocos de 128m somem longe pelo LOD. */
 var grassTimeUniform={value:0};
+/* ITEM 9 — grama que dobra: atores/rastros próximos ao player em uniforms.
+   [x,z,raioComprimento,força] + [frenteX,frenteZ,raioLargura,achatamento].
+   O módulo 21 preenche; longe do player o shader nem entra no laço. */
+var GRASS_ACTOR_MAX=32;
+var grassActorUniform={value:Array.from({length:GRASS_ACTOR_MAX},function(){return new THREE.Vector4(0,0,0,0);})};
+var grassActorDirUniform={value:Array.from({length:GRASS_ACTOR_MAX},function(){return new THREE.Vector4(0,1,0,0);})};
+var grassPlayerUniform={value:new THREE.Vector4(0,0,62,0)};
+var grassWindUniform={value:new THREE.Vector4(0.7,0.7,0.25,0)};
 (function buildGrass(){
   var bladeTex=canvasTex(256,256,function(g){
     g.clearRect(0,0,256,256);
@@ -193,16 +203,57 @@ var grassTimeUniform={value:0};
     emissive:0x143d20,side:THREE.DoubleSide});
   tuftMat.onBeforeCompile=function(shader){
     shader.uniforms.uGrassTime=grassTimeUniform;
-    shader.vertexShader='uniform float uGrassTime;\n'+shader.vertexShader.replace(
+    shader.uniforms.uGrassActors=grassActorUniform;
+    shader.uniforms.uGrassActorDirs=grassActorDirUniform;
+    shader.uniforms.uGrassPlayer=grassPlayerUniform;
+    shader.uniforms.uGrassWind=grassWindUniform;
+    shader.vertexShader=('uniform float uGrassTime;\n'+
+      'uniform vec4 uGrassActors['+GRASS_ACTOR_MAX+'];\n'+
+      'uniform vec4 uGrassActorDirs['+GRASS_ACTOR_MAX+'];\n'+
+      'uniform vec4 uGrassPlayer;\nuniform vec4 uGrassWind;\n')+
+      shader.vertexShader.replace(
       '#include <begin_vertex>',
       '#include <begin_vertex>\n#ifdef USE_INSTANCING\n'+
-      'float gPhase=instanceMatrix[3][0]*0.34+instanceMatrix[3][2]*0.27;\n'+
+      'vec2 gBase=vec2(instanceMatrix[3][0],instanceMatrix[3][2]);\n'+
+      'float gPhase=gBase.x*0.34+gBase.y*0.27;\n'+
       'float gBend=pow(clamp(position.y/0.58,0.0,1.0),2.0);\n'+
-      'float gGust=0.55+0.45*sin(uGrassTime*0.85-(instanceMatrix[3][0]+instanceMatrix[3][2])*0.045);\n'+
-      'transformed.x+=sin(uGrassTime*1.9+gPhase)*0.13*gGust*gBend;\n'+
-      'transformed.z+=cos(uGrassTime*1.45+gPhase*1.3)*0.08*gGust*gBend;\n#endif');
+      'float gGust=0.55+0.45*sin(uGrassTime*0.85-(gBase.x+gBase.y)*0.045);\n'+
+      'vec2 gWindBend=vec2(sin(uGrassTime*1.9+gPhase)*0.11,'+
+        'cos(uGrassTime*1.45+gPhase*1.3)*0.07)*gGust;\n'+
+      'gWindBend+=uGrassWind.xy*(0.035+0.20*uGrassWind.z)*gGust;\n'+
+      'vec2 gActorBend=vec2(0.0);float gFlatten=0.0;\n'+
+      'if(distance(gBase,uGrassPlayer.xy)<uGrassPlayer.z){\n'+
+      ' for(int i=0;i<'+GRASS_ACTOR_MAX+';i++){\n'+
+      '  vec4 gA=uGrassActors[i];\n'+
+      '  if(gA.w<=0.001)continue;\n'+
+      '  vec4 gD=uGrassActorDirs[i];\n'+
+      '  vec2 gRel=gBase-gA.xy;\n'+
+      '  vec2 gFwd=normalize(gD.xy+vec2(0.0001,0.0));\n'+
+      '  vec2 gSide=vec2(-gFwd.y,gFwd.x);\n'+
+      '  float gAlong=dot(gRel,gFwd);float gLat=dot(gRel,gSide);\n'+
+      '  float gQ=sqrt((gAlong*gAlong)/(gA.z*gA.z)+(gLat*gLat)/(gD.z*gD.z));\n'+
+      '  if(gQ>=1.0)continue;\n'+
+      '  float gFall=1.0-gQ;gFall=gFall*gFall*(3.0-2.0*gFall);\n'+
+      '  vec2 gAway=gFwd*(gAlong/(gA.z*gA.z))+gSide*(gLat/(gD.z*gD.z));\n'+
+      '  gAway=normalize(gAway+vec2(0.0001,0.0));\n'+
+      '  vec2 gDir=normalize(gAway*(1.05-0.45*gD.w)+gFwd*(0.30+0.55*gD.w));\n'+
+      '  float gAmt=gFall*gA.w;\n'+
+      '  gActorBend+=gDir*gAmt;\n'+
+      '  gFlatten=max(gFlatten,gAmt*gD.w);\n'+
+      ' }\n'+
+      '}\n'+
+      'float gActorLen=length(gActorBend);\n'+
+      'if(gActorLen>0.92)gActorBend*=0.92/gActorLen;\n'+
+      'vec2 gWorldBend=gWindBend+gActorBend*0.66;\n'+
+      /* desfaz rotação/escala da instância: o empurrão é no mundo,
+         não gira junto com o sorteio de cada tufo */
+      'vec3 gIx=instanceMatrix[0].xyz;vec3 gIz=instanceMatrix[2].xyz;\n'+
+      'float gSx=max(length(gIx),0.001);float gSz=max(length(gIz),0.001);\n'+
+      'transformed.x+=dot(gWorldBend,normalize(gIx.xz))/gSx*gBend;\n'+
+      'transformed.z+=dot(gWorldBend,normalize(gIz.xz))/gSz*gBend;\n'+
+      'transformed.y*=1.0-clamp(gFlatten,0.0,1.0)*gBend*0.58;\n#endif');
   };
-  tuftMat.customProgramCacheKey=function(){return 'grassTuft';};
+  tuftMat.customProgramCacheKey=function(){return 'grassTuft-bend';};
   var want=PERF.mobile?PERF.grass:(qMax<=1?5600:(qMax===2?8800:(qMax===3?13200:19000)));
   /* [x0,x1,z0,z1,peso]: onde o gramado precisa ser denso de verdade */
   var hotspots=[[-234,-148,74,170,30],[-116,116,14,132,26],[0,30,5,29,6],
@@ -260,6 +311,7 @@ var grassTimeUniform={value:0};
     inst.instanceMatrix.needsUpdate=true;
     if(inst.instanceColor)inst.instanceColor.needsUpdate=true;
     worldGroup.add(inst);
+    mobileDensityRegister(inst); /* degrau do celular mostra a fracao dele */
     lodRegister(inst,{x:cx/spots.length,z:cz/spots.length,near:175,hideOnly:true});
   });
 })();
@@ -357,6 +409,7 @@ var foamMat=new THREE.MeshBasicMaterial({map:foamTex,transparent:true,opacity:0.
 (function citySlab(){
   var slabTex=sidewalkTex.clone();slabTex.needsUpdate=true;slabTex.repeat.set(0.045,0.045);
   var matSlab=new THREE.MeshStandardMaterial({map:slabTex,bumpMap:slabTex,bumpScale:0.26,color:0xc7ccd4,roughness:.7,envMapIntensity:.6});
+  matSlab.userData.parallaxKind='sidewalk';
   [CITY_POLY].forEach(function(poly){
     var shape=new THREE.Shape();
     poly.forEach(function(p,i){if(i===0)shape.moveTo(p[0],-p[1]);else shape.lineTo(p[0],-p[1]);});
@@ -634,18 +687,36 @@ function nearestRoadPoint(x,z,minD,maxD){
    Nada de bola lisa: copa = varios lobos deslocados com textura de folha,
    cor de vertice (fundo escuro, topo pegando sol), galhos e casca de
    verdade, balanco de vento pela altura. Tudo instanciado. */
+/* ITEM 10 — copas registradas pra folha cair de verdade perto do player.
+   {x,y,z,r,kind}: centro e raio da copa; kind muda cor/tamanho da folha. */
+var TREE_CROWNS=[];
+function registerTreeCrown(x,y,z,r,kind){
+  TREE_CROWNS.push({x:x,y:y,z:z,r:r,kind:kind||'shade'});
+}
+/* ITEM 10 — balanço lê o vento do ciclo de clima (item 6): limpo balança
+   manso, chuva puxa, tempestade verga a copa na direção do vento. */
 function windify(mat,amp,y0,y1,key){
   mat.onBeforeCompile=function(shader){
     shader.uniforms.uGrassTime=grassTimeUniform;
-    shader.vertexShader='uniform float uGrassTime;\n'+shader.vertexShader.replace(
+    shader.uniforms.uGrassWind=grassWindUniform;
+    shader.vertexShader=('uniform float uGrassTime;\nuniform vec4 uGrassWind;\n')+
+      shader.vertexShader.replace(
       '#include <begin_vertex>',
       '#include <begin_vertex>\n#ifdef USE_INSTANCING\n'+
       'float vPhase=instanceMatrix[3][0]*0.21+instanceMatrix[3][2]*0.17;\n'+
       'float vBend=pow(clamp((position.y-('+y0.toFixed(2)+'))/('+((y1-y0).toFixed(2))+'),0.0,1.0),2.0);\n'+
-      'transformed.x+=sin(uGrassTime*1.25+vPhase)*'+amp.toFixed(3)+'*vBend;\n'+
-      'transformed.z+=cos(uGrassTime*1.02+vPhase*1.31)*'+(amp*0.62).toFixed(3)+'*vBend;\n#endif');
+      'float vWind=0.55+1.15*uGrassWind.z+0.55*uGrassWind.w;\n'+
+      'float vFreq=1.0+0.55*uGrassWind.z+0.35*uGrassWind.w;\n'+
+      'vec2 vSway=vec2(sin(uGrassTime*1.25*vFreq+vPhase),'+
+        'cos(uGrassTime*1.02*vFreq+vPhase*1.31)*0.62)*'+amp.toFixed(3)+'*vWind;\n'+
+      'vec2 vLean=uGrassWind.xy*'+(amp*1.35).toFixed(3)+'*uGrassWind.z;\n'+
+      'vec2 vWorld=(vSway+vLean)*vBend;\n'+
+      /* empurrão é no mundo: desfaz rotação/escala da instância */
+      'vec3 vIx=instanceMatrix[0].xyz;vec3 vIz=instanceMatrix[2].xyz;\n'+
+      'transformed.x+=dot(vWorld,normalize(vIx.xz))/max(length(vIx),0.001);\n'+
+      'transformed.z+=dot(vWorld,normalize(vIz.xz))/max(length(vIz),0.001);\n#endif');
   };
-  mat.customProgramCacheKey=function(){return 'veg-'+key;};
+  mat.customProgramCacheKey=function(){return 'veg-'+key+'-wind';};
   return mat;
 }
 function displaceGeo(geo,amt,seed){
@@ -728,6 +799,7 @@ function pineTrunkGeo(){
     [trunk.index?trunk.toNonIndexed():trunk,flare.index?flare.toNonIndexed():flare],false);
 }
 var matBark=new THREE.MeshStandardMaterial({map:barkTex,bumpMap:barkTex,bumpScale:0.5,roughness:1});
+matBark.userData.parallaxKind='trunk';
 var matCanopy=windify(new THREE.MeshStandardMaterial({map:leafTex,roughness:.92,flatShading:true,
   vertexColors:true,envMapIntensity:.35}),0.15,2.8,7.2,'canopy');
 var matCanopyFlower=windify(new THREE.MeshStandardMaterial({map:leafFlowerTex,roughness:.92,flatShading:true,
@@ -741,10 +813,12 @@ var matPine=windify(new THREE.MeshStandardMaterial({map:pineLeafTex,roughness:.9
   vertexColors:true,envMapIntensity:.3}),0.11,1.6,7.6,'pine');
 var matHedge=new THREE.MeshStandardMaterial({map:leafTex,roughness:.95,envMapIntensity:.3});
 
+var matRockMountain=new THREE.MeshStandardMaterial({map:stoneTex,bumpMap:stoneTex,bumpScale:0.42,roughness:1,flatShading:true});
+matRockMountain.userData.parallaxKind='stone';
 /* ---- floresta e rochas das montanhas verdes ---- */
 (function forest(){
   var spots=[],tries=0;
-  var wantTrees=PERF.weak?380:(PERF.mid?620:(PERF.strong?760:900));
+  var wantTrees=PERF.weak?620:(PERF.mid?760:(PERF.strong?900:900)); /* teto de construcao; degrau recorta */
   while(spots.length<wantTrees&&tries<9000){
     tries++;
     var x=rand(-450,445),z=rand(-232,232);
@@ -762,8 +836,8 @@ var matHedge=new THREE.MeshStandardMaterial({map:leafTex,roughness:.95,envMapInt
   var blobMat=new THREE.MeshBasicMaterial({map:blobTex,transparent:true,opacity:0.36,depthWrite:false,
     polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
   blobMats.push({mat:blobMat,base:0.36});
-  blobMat.opacity=0.36*(quality().shadow>0?0.5:1);
-  var blobs=new THREE.InstancedMesh(blobGeo,blobMat,spots.length);blobs.renderOrder=1;
+  blobMat.opacity=Math.min(0.92,0.36*contactShadowFactor());
+  var blobs=new THREE.InstancedMesh(blobGeo,blobMat,spots.length);blobs.renderOrder=2;
   spots.forEach(function(sp,i){
     dummy.position.set(sp.x,sp.y-0.15,sp.z);dummy.rotation.set(0,sp.rot,0);
     dummy.scale.set(sp.s,sp.s*sp.sy,sp.s);dummy.updateMatrix();
@@ -771,6 +845,7 @@ var matHedge=new THREE.MeshStandardMaterial({map:leafTex,roughness:.95,envMapInt
   });
   trunks.instanceMatrix.needsUpdate=true;blobs.instanceMatrix.needsUpdate=true;
   worldGroup.add(trunks);worldGroup.add(blobs);
+  mobileDensityRegister(trunks);mobileDensityRegister(blobs);
   [0,1].forEach(function(variant){
     var mine=spots.filter(function(sp,i){return i%2===variant;});
     var canopies=new THREE.InstancedMesh(pineGeo(variant),matPine,mine.length);
@@ -786,11 +861,15 @@ var matHedge=new THREE.MeshStandardMaterial({map:leafTex,roughness:.95,envMapInt
     canopies.instanceMatrix.needsUpdate=true;
     if(canopies.instanceColor)canopies.instanceColor.needsUpdate=true;
     worldGroup.add(canopies);
+    mobileDensityRegister(canopies);
   });
-  spots.forEach(function(sp){colliders.push({x:sp.x,z:sp.z,hw:0.42*sp.s,hd:0.42*sp.s});});
+  spots.forEach(function(sp,spi){
+    colliders.push({x:sp.x,z:sp.z,hw:0.42*sp.s,hd:0.42*sp.s,densityFrac:(spi+1)/spots.length});
+    registerTreeCrown(sp.x,sp.y+4.8*sp.s*sp.sy,sp.z,2.0*sp.s,'pine');
+  });
   var rocks=[];
   tries=0;
-  var wantRocks=PERF.weak?80:(PERF.mid?130:200);
+  var wantRocks=PERF.weak?130:(PERF.mid?170:200);
   while(rocks.length<wantRocks&&tries<4000){
     tries++;
     var rx=rand(-450,445),rz=rand(-232,120);
@@ -801,7 +880,7 @@ var matHedge=new THREE.MeshStandardMaterial({map:leafTex,roughness:.95,envMapInt
   }
   var rockGeo=displaceGeo(new THREE.DodecahedronGeometry(1,0),0.3,5);
   var rockInst=new THREE.InstancedMesh(rockGeo,
-    new THREE.MeshStandardMaterial({roughness:1,flatShading:true}),rocks.length);
+    matRockMountain,rocks.length);
   rockInst.castShadow=true;
   rocks.forEach(function(r,i){
     dummy.position.set(r.x,r.y+r.s*0.25,r.z);
@@ -810,8 +889,9 @@ var matHedge=new THREE.MeshStandardMaterial({map:leafTex,roughness:.95,envMapInt
     var g2=rand(0.42,0.62);col.setRGB(g2,g2*rand(0.98,1.06),g2*rand(0.86,0.98));
     rockInst.setColorAt(i,col);
   });
-  rocks.forEach(function(r){colliders.push({x:r.x,z:r.z,hw:r.s*0.8,hd:r.s*0.8});});
+  rocks.forEach(function(r,ri){colliders.push({x:r.x,z:r.z,hw:r.s*0.8,hd:r.s*0.8,densityFrac:(ri+1)/rocks.length});});
   rockInst.instanceMatrix.needsUpdate=true;
   if(rockInst.instanceColor)rockInst.instanceColor.needsUpdate=true;
   worldGroup.add(rockInst);
+  mobileDensityRegister(rockInst);
 })();

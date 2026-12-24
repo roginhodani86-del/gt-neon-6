@@ -1,5 +1,5 @@
 /* ============================================================
-   GT NEON 6 — Cidade Neon · módulo 02 de 18
+   GT NEON 6 — Cidade Neon · módulo 02 de 19
    Texturas e materiais
    ------------------------------------------------------------
    Texturas procedurais, materiais cacheados e helpers de relevo/estradas.
@@ -10,43 +10,156 @@
    ============================================================ */
 "use strict";
 
-/* ================= textures ================= */
-function canvasTex(w,h,draw){
-  /* celular fraco/médio: textura nasce na metade (512→256, 256→128) —
-     o desenho usa as coordenadas originais, só o bitmap encolhe. É RAM
-     de GPU de verdade economizada em dezenas de texturas. PC intacto. */
-  var ts=(PERF.textureScale<1&&Math.max(w,h)>=128)?PERF.textureScale:1;
+/* ================= textures =================
+   ITEM 07 — TEXTURA ALTA/4K OPCIONAL (ESC > Gráficos).
+   Padrão NORMAL = exatamente o comportamento aprovado (celular
+   fraco/médio nasce na metade; PC no tamanho de sempre), pensando
+   na GTX 970 de 4 GB do diretor. Ao ligar ALTA/4K, cada textura
+   procedural é REDESENHADA de verdade no mesmo canvas (clones
+   compartilham a fonte no three r186, então asfalto/calçada/
+   fachada sobem sem trocar material): superfícies principais até
+   4096, fachada até 1024×2048, detalhe até 2048. Não é upscale:
+   o desenho recebe um fator de detalhe e põe mais grão/lâmina/
+   fissura fina na mesma área. Semente fixa por textura: trocar
+   de qualidade não muda o desenho da cidade nem desencontra a
+   janela acesa da fachada com o emissivo dela. */
+var TEX_REGISTRY=[];
+function textureQualityTier(){
+  return (typeof SETTINGS!=='undefined'&&SETTINGS.textureQuality)||'normal';
+}
+function textureDeviceCapFactor(){
+  if(PERF.mobile)return 1;            /* celular: quem manda e o degrau (tex) */
+  if(HW.gpuClass==='software')return 4;
+  return 8;                           /* PC do diretor */
+}
+function textureKindScale(kind,tier){
+  if(tier==='high'){
+    if(kind==='hero4')return 4;
+    if(kind==='hero2'||kind==='detail'||kind==='standard')return 2;
+    return 1; /* facade/facadeEmis: alta segura a VRAM */
+  }
+  if(tier==='4k'){
+    if(kind==='hero4')return 8;
+    if(kind==='hero2'||kind==='detail'||kind==='standard')return 4;
+    if(kind==='facade')return 2;
+    return 1; /* emissivo de janela é brilho: não precisa de 4K */
+  }
+  return 1;
+}
+function textureEffectiveScale(kind,w,h,tier){
+  tier=tier||textureQualityTier();
+  var want=textureKindScale(kind,tier);
+  /* celular: base = textura do degrau (mediano 85%); ALTA/4K experimentais
+     sobem a partir dela com teto — ultra manual aguenta mais, por conta e risco */
+  var cap=PERF.mobile
+    ?mobileStep().tex*(tier==='4k'?2.2:(tier==='high'?1.6:1))
+    :PERF.textureScale*textureDeviceCapFactor();
+  var s=Math.min(want,cap);
+  var maxLong=(kind==='hero4')?4096:2048;
+  s=Math.min(s,maxLong/Math.max(w,h));
+  return Math.max(0.25,s);
+}
+function textureDetailFactor(kind,w,h,scale){
+  var normalScale=PERF.mobile?0.5:Math.min(1,PERF.textureScale); /* detalhe cresce acima do leve */
+  return clamp(Math.sqrt(scale/Math.max(0.25,normalScale)),1,3);
+}
+function textureAnisotropy(tier){
+  var maxA=(renderer.capabilities&&renderer.capabilities.getMaxAnisotropy)
+    ?renderer.capabilities.getMaxAnisotropy():4;
+  var want=(tier==='4k')?16:((tier==='high')?8:MAX_ANISO);
+  if(PERF.mobile)want=Math.min(want,Math.max(mobileStep().aniso,tier==='normal'?0:4));
+  return Math.max(1,Math.min(want,maxA));
+}
+function textureMemoryEstimateMB(tier){
+  tier=tier||textureQualityTier();
+  var bytes=0;
+  TEX_REGISTRY.forEach(function(e){
+    var s=textureEffectiveScale(e.kind,e.w,e.h,tier);
+    bytes+=Math.round(e.w*s)*Math.round(e.h*s)*4*(4/3); /* RGBA + mipmaps */
+  });
+  return bytes/1048576;
+}
+function textureSeededDraw(entry,g,detail){
+  var oldRandom=Math.random;
+  var seed=entry.seed>>>0;
+  Math.random=function(){
+    seed=(1664525*seed+1013904223)>>>0;
+    return seed/4294967296;
+  };
+  try{entry.draw(g,entry.w,entry.h,detail);}
+  finally{Math.random=oldRandom;}
+}
+function canvasTex(w,h,draw,kind){
+  kind=kind||'standard';
+  var scale=textureEffectiveScale(kind,w,h);
+  var detail=textureDetailFactor(kind,w,h,scale);
   var cv=document.createElement('canvas');
-  cv.width=Math.max(32,Math.round(w*ts));cv.height=Math.max(32,Math.round(h*ts));
-  var g=cv.getContext('2d');if(ts!==1)g.scale(cv.width/w,cv.height/h);
-  draw(g,w,h);
+  cv.width=Math.max(32,Math.round(w*scale));
+  cv.height=Math.max(32,Math.round(h*scale));
+  var entry={tex:null,w:w,h:h,draw:draw,kind:kind,scale:scale,detail:detail,
+    seed:((TEX_REGISTRY.length+1)*2654435761^(w<<7)^h)>>>0};
+  var g=cv.getContext('2d');
+  g.setTransform(cv.width/w,0,0,cv.height/h,0,0);
+  textureSeededDraw(entry,g,detail);
   var t=new THREE.CanvasTexture(cv);
   t.wrapS=t.wrapT=THREE.RepeatWrapping;
   if('colorSpace' in t)t.colorSpace=THREE.SRGBColorSpace;
-  t.anisotropy=(typeof MAX_ANISO!=='undefined'?MAX_ANISO:4);return t;
+  t.anisotropy=textureAnisotropy(textureQualityTier());
+  t.userData.textureKind=kind;
+  entry.tex=t;
+  TEX_REGISTRY.push(entry);
+  return t;
 }
-function speckle(g,n,colors,size,alpha){
+/* redesenha só o que muda de tamanho (e o emissivo da fachada junto,
+   pra janela acesa não desencontrar). Retorna contagem + VRAM estimada. */
+function redrawProceduralTextures(){
+  var tier=textureQualityTier(),changed=0,facadeChanged=false;
+  TEX_REGISTRY.forEach(function(entry){
+    var scale=textureEffectiveScale(entry.kind,entry.w,entry.h,tier);
+    var detail=textureDetailFactor(entry.kind,entry.w,entry.h,scale);
+    var cv=entry.tex.image;
+    var nw=Math.max(32,Math.round(entry.w*scale));
+    var nh=Math.max(32,Math.round(entry.h*scale));
+    var must=(cv.width!==nw||cv.height!==nh||Math.abs(detail-entry.detail)>0.001||
+      (entry.kind==='facadeEmis'&&facadeChanged));
+    if(entry.kind==='facade')facadeChanged=must;
+    if(entry.kind==='facadeEmis')facadeChanged=false;
+    entry.tex.anisotropy=textureAnisotropy(tier);
+    if(!must)return;
+    cv.width=nw;cv.height=nh; /* redimensionar limpa o canvas */
+    var g=cv.getContext('2d');
+    g.setTransform(cv.width/entry.w,0,0,cv.height/entry.h,0,0);
+    textureSeededDraw(entry,g,detail);
+    entry.scale=scale;entry.detail=detail;
+    entry.tex.needsUpdate=true;
+    changed++;
+  });
+  return{changed:changed,total:TEX_REGISTRY.length,
+    mb:textureMemoryEstimateMB(tier),tier:tier};
+}
+function speckle(g,n,colors,size,alpha,w,h){
+  w=w||512;h=h||512;
   for(var i=0;i<n;i++){g.fillStyle=pick(colors);g.globalAlpha=rand(alpha*0.4,alpha);
-    g.fillRect(rand(0,512),rand(0,512),rand(1,size),rand(1,size));}
+    g.fillRect(rand(0,w),rand(0,h),rand(1,size),rand(1,size));}
   g.globalAlpha=1;
 }
-var asphaltTex=canvasTex(512,512,function(g){
+var asphaltTex=canvasTex(512,512,function(g,w,h,d){
   g.fillStyle='#33333c';g.fillRect(0,0,512,512);
-  for(var p=0;p<26;p++){ /* patches & stains */
+  for(var p=0;p<26*d;p++){ /* patches & stains (mais detalhe em alta/4K) */
     g.fillStyle=pick(['rgba(18,18,26,.5)','rgba(70,70,84,.4)','rgba(24,20,30,.55)']);
     g.beginPath();g.ellipse(rand(0,512),rand(0,512),rand(24,110),rand(14,60),rand(0,3),0,6.29);g.fill();
   }
-  speckle(g,9000,['#55555f','#1c1c24','#6a6a76','#2a2a34'],3,0.5);
+  speckle(g,9000*d,['#55555f','#1c1c24','#6a6a76','#2a2a34'],3,0.5);
   g.strokeStyle='rgba(12,12,18,.65)'; /* cracks */
-  for(var c=0;c<14;c++){
+  for(var c=0;c<14*d;c++){
     g.lineWidth=rand(1,2.4);g.beginPath();
     var x=rand(0,512),y=rand(0,512);g.moveTo(x,y);
     for(var k=0;k<6;k++){x+=rand(-46,46);y+=rand(-46,46);g.lineTo(x,y);}
     g.stroke();
   }
   g.strokeStyle='rgba(0,0,0,.5)';g.lineWidth=5;g.strokeRect(0,0,512,512);
-});
-var sandTex=canvasTex(512,512,function(g){
+},'hero4');
+var sandTex=canvasTex(512,512,function(g,w,h,d){
   g.fillStyle='#f0cd96';g.fillRect(0,0,512,512);
   for(var w=0;w<40;w++){ /* wind ripples */
     g.strokeStyle='rgba(196,152,96,.4)';g.lineWidth=rand(2,5);g.beginPath();
@@ -54,39 +167,39 @@ var sandTex=canvasTex(512,512,function(g){
     for(var x=0;x<=512;x+=64)g.lineTo(x,y+Math.sin(x*0.03+w)*5);
     g.stroke();
   }
-  speckle(g,8000,['#fff0d2','#c8985e','#e8bc82','#b98a52'],2.6,0.55);
-  for(var sh=0;sh<26;sh++){g.fillStyle=pick(['#fff6e8','#ffb7d0','#ffe2ae']);
+  speckle(g,8000*d,['#fff0d2','#c8985e','#e8bc82','#b98a52'],2.6,0.55);
+  for(var sh=0;sh<26*d;sh++){g.fillStyle=pick(['#fff6e8','#ffb7d0','#ffe2ae']);
     g.beginPath();g.ellipse(rand(0,512),rand(0,512),rand(3,7),rand(2,4),rand(0,3),0,6.29);g.fill();}
-});
+},'hero2');
 sandTex.repeat.set(12,150);
-var grassTex=canvasTex(512,512,function(g){
+var grassTex=canvasTex(512,512,function(g,w,h,d){
   g.fillStyle='#2a8a46';g.fillRect(0,0,512,512);
-  for(var p=0;p<26;p++){g.fillStyle=pick(['rgba(18,96,46,.5)','rgba(64,176,84,.42)','rgba(96,190,84,.34)','rgba(24,120,66,.4)']);
+  for(var p=0;p<26*d;p++){g.fillStyle=pick(['rgba(18,96,46,.5)','rgba(64,176,84,.42)','rgba(96,190,84,.34)','rgba(24,120,66,.4)']);
     g.beginPath();g.ellipse(rand(0,512),rand(0,512),rand(30,110),rand(20,70),rand(0,3),0,6.29);g.fill();}
-  for(var i=0;i<13000;i++){ /* laminas */
+  for(var i=0;i<13000*d;i++){ /* laminas */
     g.strokeStyle=pick(['#4cc06e','#1e7a3e','#7ad88e','#2e9e52','#9be36e']);g.globalAlpha=rand(.35,.85);g.lineWidth=1.4;
     var x=rand(0,512),y=rand(0,512);g.beginPath();g.moveTo(x,y);g.lineTo(x+rand(-3,3),y-rand(4,11));g.stroke();
   }
   g.globalAlpha=1;
-  for(var c=0;c<260;c++){ /* trevo: tres folhinhas */
+  for(var c=0;c<260*d;c++){ /* trevo: tres folhinhas */
     var cx=rand(0,512),cy=rand(0,512);g.fillStyle=pick(['#57c96e','#3da35a','#7ad88e']);
     for(var l=0;l<3;l++){g.beginPath();g.arc(cx+Math.cos(l*2.1)*3,cy+Math.sin(l*2.1)*3,2.6,0,6.29);g.fill();}
   }
-});
+},'hero4');
 grassTex.repeat.set(80,115);
-var sidewalkTex=canvasTex(512,512,function(g){
+var sidewalkTex=canvasTex(512,512,function(g,w,h,d){
   g.fillStyle='#a39db2';g.fillRect(0,0,512,512);
-  speckle(g,7000,['#c2bccd','#7e7890','#8f89a2','#5e5872'],3,0.5);
-  for(var p=0;p<12;p++){g.fillStyle='rgba(60,54,80,.28)';
+  speckle(g,7000*d,['#c2bccd','#7e7890','#8f89a2','#5e5872'],3,0.5);
+  for(var p=0;p<12*d;p++){g.fillStyle='rgba(60,54,80,.28)';
     g.beginPath();g.ellipse(rand(0,512),rand(0,512),rand(20,80),rand(12,44),rand(0,3),0,6.29);g.fill();}
   g.strokeStyle='rgba(38,32,58,.8)';g.lineWidth=7;
   g.strokeRect(0,0,512,512);
   g.beginPath();g.moveTo(256,0);g.lineTo(256,512);g.moveTo(0,256);g.lineTo(512,256);g.stroke();
   g.strokeStyle='rgba(255,255,255,.22)';g.lineWidth=2;
   g.beginPath();g.moveTo(4,256);g.lineTo(508,256);g.stroke();
-});
+},'hero4');
 sidewalkTex.repeat.set(85,85);
-var trunkTex=canvasTex(256,512,function(g){
+var trunkTex=canvasTex(256,512,function(g,w,h,d){
   g.fillStyle='#8a6a4e';g.fillRect(0,0,256,512);
   for(var r=0;r<16;r++){ /* palm trunk rings */
     var y=r*32;
@@ -95,17 +208,18 @@ var trunkTex=canvasTex(256,512,function(g){
     for(var d=0;d<9;d++){g.fillStyle='rgba(70,50,32,.8)';
       g.beginPath();g.ellipse((d*29+r*13)%256,y+20,9,6,0.4,0,6.29);g.fill();}
   }
-  for(var i=0;i<2600;i++){g.fillStyle=pick(['#6e5238','#a3805c','#54402c']);g.globalAlpha=rand(.25,.7);
+  for(var i=0;i<2600*d;i++){g.fillStyle=pick(['#6e5238','#a3805c','#54402c']);g.globalAlpha=rand(.25,.7);
     g.fillRect(rand(0,256),rand(0,512),rand(1,3),rand(3,12));}
   g.globalAlpha=1;
-});
+},'detail');
 trunkTex.repeat.set(2,3);
-var frondTex=canvasTex(256,512,function(g){
+var frondTex=canvasTex(256,512,function(g,w,h,d){
   g.clearRect(0,0,256,512);
   /* foliolos afilados e cheios (nao risco fino): folha larga na base,
      ponta caida, brilho no meio — le como palmeira de longe e de perto */
-  for(var i=0;i<92;i++){
-    var t=i/92,y=506-t*492,len=122*Math.sin(Math.PI*Math.min(1,0.12+t*0.95))*(1-t*0.34);
+  var leaflets=Math.round(92*d);
+  for(var i=0;i<leaflets;i++){
+    var t=i/leaflets,y=506-t*492,len=122*Math.sin(Math.PI*Math.min(1,0.12+t*0.95))*(1-t*0.34);
     [-1,1].forEach(function(side){
       var droop=10+t*46,wdt=5.2*(1-t*0.45);
       var tipX=128+side*len,tipY=y-len*0.30+droop;
@@ -126,11 +240,11 @@ var frondTex=canvasTex(256,512,function(g){
   rib.addColorStop(0,'#6e5a34');rib.addColorStop(0.3,'#2a7d44');rib.addColorStop(1,'#57b96a');
   g.fillStyle=rib;g.beginPath();
   g.moveTo(122,512);g.lineTo(126.6,8);g.lineTo(129.4,8);g.lineTo(134,512);g.closePath();g.fill();
-});
+},'detail');
 frondTex.wrapS=frondTex.wrapT=THREE.ClampToEdgeWrapping;
 /* ---- vegetacao: folha, casca e gramado cuidado ---- */
 function leafTexture(blossom){
-  return canvasTex(256,256,function(g){
+  return canvasTex(256,256,function(g,w,h,d){
     g.fillStyle='#1c5a32';g.fillRect(0,0,256,256);
     var cols=['#2e8a4c','#3da35a','#57b96a','#1f6a3a','#6fc74f','#2a7d48','#43a85c'];
     function leaf(x,y,r,ang,col){
@@ -142,24 +256,24 @@ function leafTexture(blossom){
         g.restore();
       });});
     }
-    for(var i=0;i<240;i++){ /* cachos de folhas com sombra e brilho */
+    for(var i=0;i<240*d;i++){ /* cachos de folhas com sombra e brilho */
       var cx=rand(0,256),cy=rand(0,256),n=5+Math.floor(rand(0,5));
       for(var l=0;l<n;l++)
         leaf(cx+rand(-13,13),cy+rand(-11,11),rand(5,10.5),rand(0,6.28),pick(cols));
     }
-    for(var w=0;w<70;w++) /* folha quente pegando o por do sol */
+    for(var w=0;w<70*d;w++) /* folha quente pegando o por do sol */
       leaf(rand(0,256),rand(0,256),rand(4,7.5),rand(0,6.28),pick(['#8fc94f','#a8d45e','#7ab84a']));
-    if(blossom)for(var f=0;f<130;f++){
+    if(blossom)for(var f=0;f<130*d;f++){
       g.fillStyle=pick(['#ff7ab8','#ffffff','#ffd23e','#ffb7d0']);
       g.beginPath();g.arc(rand(0,256),rand(0,256),rand(1.8,3.4),0,6.29);g.fill();
     }
-  });
+  },'detail');
 }
 var leafTex=leafTexture(false);leafTex.repeat.set(2,1);
 var leafFlowerTex=leafTexture(true);leafFlowerTex.repeat.set(2,1);
-var barkTex=canvasTex(256,256,function(g){
+var barkTex=canvasTex(256,256,function(g,w,h,d){
   g.fillStyle='#6e4a2e';g.fillRect(0,0,256,256);
-  for(var i=0;i<110;i++){ /* fissuras verticais da casca */
+  for(var i=0;i<110*d;i++){ /* fissuras verticais da casca */
     var x=rand(0,256),wdt=rand(2,7);
     [-256,0,256].forEach(function(ox){
       g.strokeStyle=pick(['rgba(46,30,18,.8)','rgba(90,62,38,.85)','rgba(140,104,66,.7)','rgba(60,40,24,.8)']);
@@ -173,25 +287,67 @@ var barkTex=canvasTex(256,256,function(g){
     g.strokeStyle='rgba(160,120,78,.8)';g.lineWidth=2;
     g.beginPath();g.ellipse(kx,ky,rand(7,11),rand(10,15),0,0,6.29);g.stroke();
   }
-  for(var m=0;m<50;m++){g.fillStyle='rgba(70,140,70,.35)'; /* musgo na sombra */
+  for(var m=0;m<50*d;m++){g.fillStyle='rgba(70,140,70,.35)'; /* musgo na sombra */
     g.beginPath();g.ellipse(rand(0,256),rand(0,256),rand(4,14),rand(3,8),rand(0,3),0,6.29);g.fill();}
-});
+},'detail');
 barkTex.repeat.set(2,2);
 /* gramado cuidado: faixas de corte alternadas + lamina e trevo */
-var lawnTex=canvasTex(512,512,function(g){
+var lawnTex=canvasTex(512,512,function(g,w,h,d){
   for(var b=0;b<8;b++){g.fillStyle=b%2?'#3fbc5a':'#289a44';g.fillRect(b*64,0,64,512);}
-  for(var p=0;p<30;p++){g.fillStyle=pick(['rgba(20,110,52,.30)','rgba(110,210,110,.22)']);
+  for(var p=0;p<30*d;p++){g.fillStyle=pick(['rgba(20,110,52,.30)','rgba(110,210,110,.22)']);
     g.beginPath();g.ellipse(rand(0,512),rand(0,512),rand(24,80),rand(16,50),rand(0,3),0,6.29);g.fill();}
-  for(var i=0;i<15000;i++){
+  for(var i=0;i<15000*d;i++){
     g.strokeStyle=pick(['#57c96e','#1e7a3e','#8ae89e','#2e9e52']);g.globalAlpha=rand(.3,.8);g.lineWidth=1.3;
     var x=rand(0,512),y=rand(0,512);g.beginPath();g.moveTo(x,y);g.lineTo(x+rand(-2.5,2.5),y-rand(3.5,9));g.stroke();
   }
   g.globalAlpha=1;
-  for(var c=0;c<200;c++){
+  for(var c=0;c<200*d;c++){
     var cx=rand(0,512),cy=rand(0,512);g.fillStyle=pick(['#6fd67e','#57c96e']);
     for(var l=0;l<3;l++){g.beginPath();g.arc(cx+Math.cos(l*2.1)*2.6,cy+Math.sin(l*2.1)*2.6,2.2,0,6.29);g.fill();}
   }
-});
+},'hero4');
+
+/* ITEM 08: superfícies que eram cor lisa ganham grão procedural pro
+   parallax ter relevo de verdade (pedra, parede da mansão, concreto). */
+var stoneTex=canvasTex(256,256,function(g,w,h,d){
+  g.fillStyle='#8a8578';g.fillRect(0,0,256,256);
+  for(var p=0;p<34*d;p++){
+    g.fillStyle=pick(['rgba(104,100,88,.5)','rgba(158,150,132,.42)','rgba(76,78,72,.45)','rgba(178,168,146,.35)']);
+    g.beginPath();g.ellipse(rand(0,256),rand(0,256),rand(14,58),rand(10,38),rand(0,3),0,6.29);g.fill();
+  }
+  speckle(g,6500*d,['#c8c0aa','#5e6058','#a89e88','#74766c'],2.6,0.55,256,256);
+  g.strokeStyle='rgba(48,50,46,.62)';
+  for(var c=0;c<18*d;c++){
+    g.lineWidth=rand(0.8,2);g.beginPath();
+    var x=rand(0,256),y=rand(0,256);g.moveTo(x,y);
+    for(var k=0;k<5;k++){x+=rand(-34,34);y+=rand(-34,34);g.lineTo(x,y);}
+    g.stroke();
+  }
+},'detail');
+var wallTex=canvasTex(256,256,function(g,w,h,d){
+  g.fillStyle='#f6f0f2';g.fillRect(0,0,256,256);
+  for(var p=0;p<22*d;p++){
+    g.fillStyle=pick(['rgba(226,214,222,.4)','rgba(255,252,248,.45)','rgba(214,202,214,.32)']);
+    g.beginPath();g.ellipse(rand(0,256),rand(0,256),rand(20,70),rand(14,44),rand(0,3),0,6.29);g.fill();
+  }
+  speckle(g,5200*d,['#e2d6de','#ffffff','#d4c6d2','#efe6ea'],2,0.42,256,256);
+  g.strokeStyle='rgba(150,132,150,.34)';g.lineWidth=2;
+  g.beginPath();g.moveTo(128,0);g.lineTo(128,256);g.moveTo(0,128);g.lineTo(256,128);g.stroke();
+},'detail');
+wallTex.repeat.set(2,2);
+var concreteTex=canvasTex(256,256,function(g,w,h,d){
+  g.fillStyle='#b9b3c6';g.fillRect(0,0,256,256);
+  for(var p=0;p<18*d;p++){
+    g.fillStyle=pick(['rgba(142,136,160,.4)','rgba(204,198,216,.42)','rgba(116,110,136,.34)']);
+    g.beginPath();g.ellipse(rand(0,256),rand(0,256),rand(18,64),rand(12,40),rand(0,3),0,6.29);g.fill();
+  }
+  speckle(g,7600*d,['#d8d2e4','#8e88a2','#c4bed2','#6e6884'],2.4,0.5,256,256);
+  for(var pore=0;pore<260*d;pore++){
+    g.fillStyle='rgba(70,64,92,.5)';
+    g.beginPath();g.arc(rand(0,256),rand(0,256),rand(0.7,2.2),0,6.29);g.fill();
+  }
+},'detail');
+concreteTex.repeat.set(2,2);
 
 function facadeTextures(base,trim,style){
   /* 3 padrões de fachada por cor: grade de janelas, proporção e % acesa variam.
@@ -201,14 +357,15 @@ function facadeTextures(base,trim,style){
   var cols=[6,4,8][style||0],rows=[12,9,14][style||0],litP=[0.5,0.32,0.62][style||0];
   var cellW=256/cols,cellH=512/rows,winW=cellW*0.55,winH=cellH*0.62;
   var lit=[];
-  var map=canvasTex(256*FS,512*FS,function(g){g.scale(FS,FS);
+  var map=canvasTex(256*FS,512*FS,function(g,w,h,d){g.scale(FS,FS);
+    lit.length=0; /* redesenho em alta/4K: emissivo lê esta lista nova */
     g.fillStyle=base;g.fillRect(0,0,256,512);
     var grad=g.createLinearGradient(0,0,0,512);grad.addColorStop(0,'rgba(255,255,255,.14)');grad.addColorStop(1,'rgba(0,0,30,.28)');
     g.fillStyle=grad;g.fillRect(0,0,256,512);
     g.fillStyle=trim;g.fillRect(0,0,256,14);g.fillRect(0,498,256,14);
-    for(var n=0;n<2600;n++){g.fillStyle=Math.random()<.5?'rgba(255,255,255,.07)':'rgba(0,0,20,.09)';
+    for(var n=0;n<2600*d;n++){g.fillStyle=Math.random()<.5?'rgba(255,255,255,.07)':'rgba(0,0,20,.09)';
       g.fillRect(rand(0,256),rand(0,512),rand(1,3),rand(1,3));}
-    for(var gr=0;gr<16;gr++){ /* grime streaks */
+    for(var gr=0;gr<16*d;gr++){ /* grime streaks */
       var gx=rand(0,256);var gg=g.createLinearGradient(0,0,0,512);
       gg.addColorStop(0,'rgba(30,24,40,.20)');gg.addColorStop(1,'rgba(30,24,40,0)');
       g.fillStyle=gg;g.fillRect(gx,rand(0,160),rand(4,13),rand(120,420));
@@ -253,24 +410,21 @@ function facadeTextures(base,trim,style){
         g.fillStyle='rgba(40,44,60,.7)';for(var v=0;v<3;v++)g.fillRect(x+5,y+winH+4+v*3,winW-10,1.3);}
       if(r%3===2){g.fillStyle='rgba(24,18,40,.45)';g.fillRect(x-4,y+winH+3,winW+8,3);} /* sombra de varanda */
     }
-  });
+  },'facade');
   var idx=0;
-  var emis=canvasTex(256*FS,512*FS,function(g){g.scale(FS,FS);
+  var emis=canvasTex(256*FS,512*FS,function(g,w,h,d){g.scale(FS,FS);
     g.fillStyle='#000';g.fillRect(0,0,256,512);
     for(var r=0;r<rows;r++)for(var c=0;c<cols;c++){
       var x=c*cellW+(cellW-winW)/2,y=r*cellH+(cellH-winH)/2+4;
       if(lit[idx++]){g.fillStyle=pick(['#ffca7a','#ffe2ae','#bfe4ff']);g.fillRect(x,y,winW,winH);}
     }
-  });
+  },'facadeEmis');
   /* repeat 1: quem escala é o UV de cada prédio (janela com tamanho real) */
   return{map:map,emis:emis};
 }
 function neonSignTexture(text,color,vertical){
   var w=vertical?128:512,h=vertical?512:128;
-  var ts=PERF.textureScale;
-  var cv=document.createElement('canvas');
-  cv.width=Math.round(w*ts);cv.height=Math.round(h*ts);
-  var g=cv.getContext('2d');if(ts!==1)g.scale(ts,ts);
+  var t=canvasTex(w,h,function(g){
   g.fillStyle='rgba(8,2,24,0.92)';g.fillRect(0,0,w,h);
   g.strokeStyle=color;g.lineWidth=5;g.shadowColor=color;g.shadowBlur=18;
   g.strokeRect(8,8,w-16,h-16);
@@ -289,8 +443,8 @@ function neonSignTexture(text,color,vertical){
     if(tw>w-40){size=Math.floor(size*(w-40)/tw);g.font='700 '+size+'px "Arial Narrow", Arial, sans-serif';}
     g.fillText(text,w/2,h/2+4);
   }
-  var t=new THREE.CanvasTexture(cv);
-  if('colorSpace' in t)t.colorSpace=THREE.SRGBColorSpace;
+  },'standard');
+  t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;
   return t;
 }
 
@@ -401,7 +555,7 @@ function updateLOD(dt){
     var d=Math.sqrt(dx*dx+dz*dz);
     /* perfil mobile + nível atual encurtam o detalhe: se o FPS derrubou o
        nível, prop/grama/prédio simplificam mais perto ainda, na hora */
-    var lodK=PERF.lod*(PERF.mobile?(qIndex===0?0.72:(qIndex===1?0.88:1)):1);
+    var lodK=PERF.mobile?mobileStep().lod:PERF.lod; /* degrau encurta/alonga o detalhe de props */
     var near=it.near*lodK*(it.state===0?1.18:1);   /* histerese: não pisca na fronteira */
     var hide=it.hide?(it.hide*lodK*(it.state===2?0.92:1)):0;
     var state=(hide&&d>hide)?2:(d>near?1:0);
@@ -418,23 +572,30 @@ function box(w,h,d,mat,x,y,z,parent,shadow){
   if(shadow!==false){m.castShadow=true;m.receiveShadow=true;}
   (parent||worldGroup).add(m);return m;
 }
-/* ---- sombra de contato: gradiente radial que ancora modelo no chao ---- */
+/* ---- sombra de contato: gradiente radial que ancora modelo no chao ----
+   Núcleo com platô escuro (embaixo do objeto é quase preto, como a
+   oclusão real sob um carro) e borda macia que some sem recorte.
+   renderOrder 2: desenha POR CIMA da poça/asfalto molhado (renderOrder 1)
+   — antes a poça transparente lavava a sombra e o carro flutuava. */
 var blobTex=(function(){
   var cv=document.createElement('canvas');cv.width=cv.height=PERF.mobile&&!PERF.strong?64:128;
   var g=cv.getContext('2d');g.scale(cv.width/128,cv.height/128);
-  var gr=g.createRadialGradient(64,64,4,64,64,64);
-  gr.addColorStop(0,'rgba(8,2,20,0.85)');gr.addColorStop(0.55,'rgba(8,2,20,0.5)');
-  gr.addColorStop(0.82,'rgba(8,2,20,0.18)');gr.addColorStop(1,'rgba(8,2,20,0)');
+  var gr=g.createRadialGradient(64,64,2,64,64,64);
+  gr.addColorStop(0,'rgba(6,2,16,0.94)');gr.addColorStop(0.42,'rgba(6,2,16,0.82)');
+  gr.addColorStop(0.66,'rgba(6,2,16,0.52)');gr.addColorStop(0.85,'rgba(6,2,16,0.22)');
+  gr.addColorStop(1,'rgba(6,2,16,0)');
   g.fillStyle=gr;g.fillRect(0,0,128,128);
   return new THREE.CanvasTexture(cv);
 })();
 function makeBlob(w,d,base){
   var mat=new THREE.MeshBasicMaterial({map:blobTex,transparent:true,opacity:base,depthWrite:false,
-    polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
-  blobMats.push({mat:mat,base:base});
-  mat.opacity=base*(quality().shadow>0?0.5:1);
+    polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
+  var entry={mat:mat,base:base,airK:1};
+  blobMats.push(entry);
+  mat.opacity=clamp(base*contactShadowFactor(),0,0.92);
   var m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),mat);
-  m.rotation.x=-Math.PI/2;m.renderOrder=1;m.castShadow=false;m.receiveShadow=false;
+  m.rotation.x=-Math.PI/2;m.renderOrder=2;m.castShadow=false;m.receiveShadow=false;
+  m.userData.blobEntry=entry;m.userData.blobBaseY=0.04;
   return m;
 }
 /* materiais padrao cacheados (menos troca de programa na GPU fraca) */
@@ -794,13 +955,17 @@ function groundHeight(x,z){
 }
 function asphaltVariant(rx,ry){
   var t=asphaltTex.clone();t.needsUpdate=true;t.repeat.set(rx,ry);
-  return new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:0.3,roughness:.66,metalness:.05,envMapIntensity:.65,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+  var m=new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:0.3,roughness:.66,metalness:.05,envMapIntensity:.65,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+  m.userData.parallaxKind='asphalt';return m;
 }
 var matAsphalt=asphaltVariant(3,3);
 var matRoadRibbon=asphaltVariant(1,1);
 var matGrass=new THREE.MeshStandardMaterial({map:grassTex,bumpMap:grassTex,bumpScale:0.14,roughness:.92,envMapIntensity:.4});
+matGrass.userData.parallaxKind='grass';
 var matSand=new THREE.MeshStandardMaterial({map:sandTex,bumpMap:sandTex,bumpScale:0.4,roughness:.88,envMapIntensity:.45});
-var matCurb=new THREE.MeshStandardMaterial({color:0xcac2d8,roughness:.7,envMapIntensity:.5});
+matSand.userData.parallaxKind='sand';
+var matCurb=new THREE.MeshStandardMaterial({map:concreteTex,bumpMap:concreteTex,bumpScale:0.18,color:0xe6e0f0,roughness:.72,envMapIntensity:.5});
+matCurb.userData.parallaxKind='sidewalk';
 var matLineW=new THREE.MeshBasicMaterial({color:0xf5f2e8,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4,depthWrite:false});
 var matLineY=new THREE.MeshBasicMaterial({color:0xffc93e,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4,depthWrite:false});
 var matEdge=new THREE.MeshBasicMaterial({color:0xf5f2e8,transparent:true,opacity:0.55,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3,depthWrite:false});

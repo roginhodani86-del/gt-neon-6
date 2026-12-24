@@ -1,5 +1,5 @@
 /* ============================================================
-   GT NEON 6 — Cidade Neon · módulo 14 de 18
+   GT NEON 6 — Cidade Neon · módulo 14 de 19
    Missões secundárias: lógica
    ------------------------------------------------------------
    Lógica de cada missão secundária 01–05.
@@ -552,7 +552,14 @@ function refreshEsc(){
   setVal('escBlur',SETTINGS.blur?(composer?'LIGADO':'LIGADO (sem bloom neste aparelho)'):'DESLIGADO');
   setVal('escGfx',SETTINGS.gfx==='auto'?('AUTOMÁTICO ('+quality().name+')'):QUALITY[SETTINGS.gfx].name);
   setVal('escHdr',hdrEnabled?'LIGADO':'DESLIGADO');
+  setVal('escAo',SETTINGS.ao===false?'DESLIGADA':(aoPass?'LIGADA (SSAO)':'LIGADA (contato)'));
+  Array.prototype.forEach.call(document.querySelectorAll('.escResBtn .val'),function(v){
+    v.textContent=SETTINGS.resolution==='auto'?('AUTOMÁTICA ('+canvas.height+'p)'):SETTINGS.resolution+'p';
+  });
   setVal('escLod',lodEnabled?'LIGADO':'DESLIGADO');
+  if(typeof refreshWeatherEsc==='function')refreshWeatherEsc(); /* rodada 23/12 */
+  if(typeof refreshGraphicsEsc==='function')refreshGraphicsEsc(); /* itens 07/08 */
+  if(typeof refreshMobileQualityUI==='function')refreshMobileQualityUI(); /* celular: qualidade + meta FPS + recomendado */
   setVal('escMouse',IS_TOUCH?'— (celular)':(SETTINGS.mouseLock?'LIGADA':'DESLIGADA'));
   $('escClock').textContent=sideClockText();
   $('escMoney').textContent=sideMoney(Math.max(0,Math.round(P.money)));
@@ -595,9 +602,12 @@ function refreshEsc(){
     '<div class="statRow"><span>Hora em Neon Bay</span><span class="val">DIA '+(Math.floor(gameMinutes/1440)+1)+' • '+sideClockText()+'</span></div>';
   var escMap=$('escMap');
   if(escMap&&escMap.getContext){
-    var emc=escMap.getContext('2d');
-    emc.clearRect(0,0,escMap.width,escMap.height);
-    emc.drawImage($('minimap'),0,0,escMap.width,escMap.height);
+    if(typeof drawEscFullMap==='function')drawEscFullMap(escMap);
+    else{
+      var emc=escMap.getContext('2d');
+      emc.clearRect(0,0,escMap.width,escMap.height);
+      emc.drawImage($('minimap'),0,0,escMap.width,escMap.height);
+    }
   }
   var html='<b>MISSÕES SECUNDÁRIAS — GRANA EXTRA</b><br>';
   SIDE_DEFS.forEach(function(def){
@@ -611,7 +621,7 @@ function refreshEsc(){
 }
 var escTab='config',escCat='graficos',escSelIdx=0;
 var ESC_TABS=['mapa','resumo','stats','config','jogo'];
-var ESC_CATS=['controles','audio','camera','tela','graficos','avancados','salvar'];
+var ESC_CATS=['controles','audio','camera','tela','graficos','avancados','experimentais','salvar'];
 function escVisibleOptions(){
   var panel=document.querySelector('.escTabPanel[data-tabpanel="'+escTab+'"]');
   if(!panel)return[];
@@ -789,6 +799,23 @@ $('escLod').addEventListener('click',function(){
   try{window.localStorage.setItem('gtneon6-lod',lodEnabled?'1':'0');}catch(e){}
   lodTimer=0;updateLOD(0);refreshLodBtn();refreshEsc();
 });
+$('escAo').addEventListener('click',function(){
+  SETTINGS.ao=SETTINGS.ao===false?true:false;saveSettings();applyQuality();refreshEsc();
+  toast(SETTINGS.ao?'🌑 OCLUSÃO AMBIENTAL LIGADA':'🌑 OCLUSÃO AMBIENTAL DESLIGADA',
+    SETTINGS.ao?(aoPass?'SSAO: canto, beco e marquise ganham sombra de verdade':'AO de contato nas bases — leve pro seu aparelho')
+               :'Sem sombra de canto: imagem mais chapada e leve',2800);
+});
+Array.prototype.forEach.call(document.querySelectorAll('.escResBtn'),function(btn){
+  btn.addEventListener('click',function(){
+    var order=['auto',480,720,1080,1440];
+    var i=order.indexOf(SETTINGS.resolution);
+    SETTINGS.resolution=order[(i+1)%order.length];
+    saveSettings();applyQuality();refreshEsc();
+    toast('🖥️ RESOLUÇÃO: '+(SETTINGS.resolution==='auto'?'AUTOMÁTICA':SETTINGS.resolution+'p'),
+      SETTINGS.resolution==='auto'?'O detector de hardware volta a mandar (celular fraco: leve pixelado)'
+        :'Altura interna fixa em '+SETTINGS.resolution+'p'+(PERF.weak&&SETTINGS.resolution>720?' (no seu celular o teto é 720p pra não fritar)':''),2800);
+  });
+});
 $('escMouse').addEventListener('click',function(){
   if(IS_TOUCH){toast('🖱️ TRAVA DE MOUSE','No celular a câmera gira arrastando o dedo',2200);return;}
   SETTINGS.mouseLock=!SETTINGS.mouseLock;saveSettings();refreshEsc();
@@ -798,6 +825,7 @@ $('escMouse').addEventListener('click',function(){
 });
 $('escLuciaCar').addEventListener('click',function(){
   if(P.inCar===heroCar){toast('💗 CARRO DA LÚCIA','Você já tá nele, sócio',2000);return;}
+  if(heroCar.wrecked){toast('💥 CARRO DA LÚCIA DESTRUÍDO','Ele explodiu, sócio — revisão na Oficina ou o seguro na mansão',3400);return;}
   /* tenta os lados/frente/trás: o reserva antigo também podia cair dentro
      de prédio/água e o carro ficava preso lá (beco estreito, píer) */
   var tx=null,tz=null;

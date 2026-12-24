@@ -1,5 +1,5 @@
 /* ============================================================
-   GT NEON 6 — Cidade Neon · módulo 07 de 18
+   GT NEON 6 — Cidade Neon · módulo 07 de 19
    Áudio
    ------------------------------------------------------------
    Amostras reais: motor, cidade, rádio, vozes e efeitos.
@@ -41,7 +41,17 @@ function updateInteriorMuffle(dt){
   bgFilter.frequency.value=18000*Math.pow(680/18000,bgMuffle);
   bgGain.gain.value=lerp(1,0.58,bgMuffle);
 }
-var SOUND_URLS={"siren": "https://cdn.freesound.org/previews/156/156868_2538033-hq.mp3", "ocean": "https://cdn.freesound.org/previews/530/530699_2282212-hq.mp3", "city": "https://cdn.freesound.org/previews/321/321753_1998557-hq.mp3", "crash": "assets/crash.mp3", "horn": "https://cdn.freesound.org/previews/388/388276_926978-hq.mp3", "engine": "assets/engine.mp3", "radio": "https://cdn.freesound.org/previews/509/509466_10423620-hq.mp3", "steps": "assets/steps.mp3", "door": "https://cdn.freesound.org/previews/208/208695_1756543-hq.mp3", "skid": "https://cdn.freesound.org/previews/481/481668_2524442-hq.mp3", "cash": "https://cdn.freesound.org/previews/512/512216_10756146-hq.mp3", "policeradio": "https://cdn.freesound.org/previews/47/47649_545448-hq.mp3", "boom": "https://cdn.freesound.org/previews/648/648889_8698658-hq.mp3"};
+var SOUND_URLS={"siren":"assets/siren.mp3","ocean":"assets/ocean.mp3","city":"assets/city.mp3","crash":"assets/crash.mp3","horn":"assets/horn.mp3","engine":"assets/engine.mp3","radio":"assets/radio.mp3","steps":"assets/steps.mp3","door":"assets/door.mp3","skid":"assets/skid.mp3","cash":"assets/cash.mp3","policeradio":"assets/policeradio.mp3","boom":"assets/boom.mp3",
+/* rodada 2026-12-23 — sons REAIS novos, baixados de fonte livre (Wikimedia Commons):
+   glass/glassstep/rain = Gravity Sound, CC BY 4.0 (glass breaking 1-3; walking on
+   gravel filtrado p/ crocância; rain on leaves, loop cruzado sem emenda);
+   thunder = "Thunder 01" de Amuzujoe, CC BY-SA 4.0. Arquivos locais em assets/. */
+"glass":"assets/glass.mp3","glassstep":"assets/glassstep.mp3",
+"rain":"assets/rain.mp3","thunder":"assets/thunder.mp3",
+/* rodada 2026-12-24 itens 11-12 — sons REAIS Wikimedia Commons: dog = "Barking of a dog 2"
+   de Amada44 (CC BY-SA); cat = "Felis silvestris catus meows" de Tobias Puderer (CC BY-SA 3.0);
+   dove = "Dove cooing" de mary905 (domínio público) — arrulho suave, NADA de gaivota. */
+"dog":"assets/dog.mp3","cat":"assets/cat.mp3","dove":"assets/dove.mp3"};
 function decodeBuf(buf){
   return new Promise(function(resolve,reject){
     var p=AC.decodeAudioData(buf,resolve,reject);
@@ -50,28 +60,22 @@ function decodeBuf(buf){
 }
 var sampleLoading={};
 function loadSamples(){
-  /* aparelho fraco (modo LEVE pra baixo): arquivo local, um por vez, espaçado —
-     baixar/decodificar 13 sons remotos de uma vez enquanto renderiza a cidade
-     era o que fazia fala sumir e tudo engasgar no LG K12+. */
+  /* sons locais DEPOIS do menu (diretor 23/12): enquanto o mundo monta em
+     etapas, nenhum mp3 compete por rede/CPU. Depois, um por vez espaçado
+     (fraco mais espaçado) — baixar/decodificar tudo de uma vez engasgava. */
+  var boot=window.__gtBoot;
+  if(boot&&!boot.ready){boot.audioWanted=true;return;}
   var weak=qIndex<=1||PERF.weak||PERF.mid;
   Object.keys(SOUND_URLS).forEach(function(name,i){
-    /* initAudio roda a cada toque/tecla: sem esta trava, cada toque durante
-       o carregamento baixava e decodificava as 13 amostras DE NOVO */
     if(sampleBufs[name]||sampleLoading[name])return;
     sampleLoading[name]=true;
-    function grab(url,isLast){
-      fetch(url,isLast?undefined:{mode:'cors'})
+    setTimeout(function(){
+      fetch(SOUND_URLS[name])
         .then(function(r){if(!r.ok)throw new Error(r.status);return r.arrayBuffer();})
         .then(decodeBuf)
         .then(function(decoded){sampleBufs[name]=decoded;sampleLoading[name]=false;})
-        .catch(function(){
-          if(isLast){sampleLoading[name]=false;return;}
-          grab(weak?SOUND_URLS[name]:'assets/'+name+'.mp3',true);
-        });
-    }
-    if(SOUND_URLS[name].indexOf('assets/')===0)setTimeout(function(){grab(SOUND_URLS[name],true);},i*160);
-    else if(weak)setTimeout(function(){grab('assets/'+name+'.mp3',false);},i*420);
-    else grab(SOUND_URLS[name],false);
+        .catch(function(){sampleLoading[name]=false;});
+    },i*(weak?420:160));
   });
 }
 function playSample(name,vol,loop,fadeIn,fadeOutAt,rate,maxDur){
@@ -258,6 +262,12 @@ function playerEngineAudio(car,throttle,turbo,dt){
   var rpm=smoothRpm(car,engineRpmTarget(car,throttle>0?throttle:0),dt||0.016);
   var vol=0.13+load*0.17+clamp(Math.abs(car.speed)/42,0,1)*0.07+(turbo?0.03:0);
   if(car.health<25)vol*=0.75; /* motor detonado perde fôlego também no som */
+  /* escapamento dinâmico: a tosse da falha derruba giro e volume juntos
+     (modulação do motor por RPM autorizado, nenhum som sintetizado novo) */
+  if(typeof carMisfireFactor==='function'){
+    var mf=carMisfireFactor(car,typeof elapsed!=='undefined'?elapsed:0);
+    rpm*=0.82+0.18*mf;vol*=0.72+0.28*mf;
+  }
   v.set(rpm,load*(throttle<0?0.25:1),vol,1);
 }
 function silencePlayerEngine(){
@@ -363,7 +373,7 @@ function ensureMenuTheme(){
   try{
     menuThemeAudio=new Audio('assets/menu-theme.mp3');
     menuThemeAudio.loop=true;
-    menuThemeAudio.preload=PERF.weak?'metadata':'auto'; /* fraco: não baixa 6,4MB junto com o mundo */
+    menuThemeAudio.preload='metadata'; /* streaming progressivo: não baixa 6,4MB junto com o mundo */
     menuThemeAudio.volume=0;
   }catch(e){menuThemeAudio=null;}
   return menuThemeAudio;
@@ -422,6 +432,8 @@ function loadMenuMusic(){
     .catch(function(){menuMusicLoading=false;});
 }
 function startMenuMusic(){
+  var boot=window.__gtBoot;
+  if(boot&&!boot.ready){boot.audioWanted=true;return;} /* tema só depois do menu/mundo pronto */
   if(!menuMusicWanted||!introDoneFlag||finalTitleMusicWanted)return;
   if(typeof PHOTO_MODE!=='undefined'&&PHOTO_MODE)return;
   if(typeof P!=='undefined'&&P.started)return;
@@ -434,7 +446,7 @@ function stopMenuMusic(){
   pauseMenuTheme(900);
   stopLocalMenuMusic();
 }
-ensureMenuTheme(); /* pré-carrega o arquivo: no menu a música entra sem espera */
+/* sem pré-carregar o tema (6,4MB) na abertura: ele nasce no startMenuMusic, depois do menu */
 /* ---- abertura: só efeitos sonoros (whoosh de edição + sirene ao fundo) ---- */
 var introStartT=0,introSfxTimers=[],introSfxScheduled=false,introSirenNode=null,noiseBuf=null; /* 0 = início da navegação, relógio das animações CSS */
 function playWhoosh(dur,vol,freqFrom,freqTo,panFrom,panTo){
@@ -583,6 +595,14 @@ function resumeAudio(){
   }
 }
 function initAudio(){
+  var boot=window.__gtBoot;
+  if(boot&&!boot.ready){
+    /* mundo ainda montando: só destrava o contexto no gesto; amostras,
+       vozes e tema esperam o menu/mundo pronto (boot chama de novo) */
+    boot.audioWanted=true;
+    if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){AC=null;}}
+    resumeAudio();return;
+  }
   if(AC){resumeAudio();loadSamples();scheduleIntroSfx();startMenuMusic();return;}
   try{
     AC=new (window.AudioContext||window.webkitAudioContext)();
@@ -748,15 +768,20 @@ var BANTER={
  luciaArrived:{who:'LÚCIA',color:'#ff7ab8',file:'assets/voices/45-lucia-cheguei.mp3',text:'Cheguei na mansão. Tô te esperando, sócio.'}
 };
 var banterAudios={},banterCdUntil=0,banterTimer=null,banterCurrent=null;
-Object.keys(BANTER).forEach(function(k){
-  try{var a=new Audio(BANTER[k].file);a.preload='metadata';banterAudios[k]=a;}catch(e){}
-});
+/* falas nascem preguiçosas (depois do menu, na fila do preloadVoices):
+   criar 18 <audio> na abertura disputava rede com a montagem do mundo */
+function ensureBanterAudio(k){
+  if(!banterAudios[k]&&BANTER[k]){
+    try{var a=new Audio(BANTER[k].file);a.preload='metadata';banterAudios[k]=a;}catch(e){}
+  }
+  return banterAudios[k];
+}
 function playBanterLine(key,done,opts){
   /* bug: a fala atrasada tocava mesmo após sair do carro, morrer ou entrar
      na cutscene. opts.foot = fala a pé (soco/ordens); sem isso, só no carro */
   if(!P.started||P.dead||(typeof CUT!=='undefined'&&CUT.active))return;
   if(!(opts&&opts.foot)&&!P.inCar)return;
-  var line=BANTER[key],a=banterAudios[key];
+  var line=BANTER[key],a=ensureBanterAudio(key);
   if(!line)return;
   if(banterCurrent&&banterCurrent!==a){try{banterCurrent.pause();}catch(e){}}
   banterCurrent=a||null;

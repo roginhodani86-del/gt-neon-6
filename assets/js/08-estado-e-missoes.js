@@ -1,5 +1,5 @@
 /* ============================================================
-   GT NEON 6 — Cidade Neon · módulo 08 de 18
+   GT NEON 6 — Cidade Neon · módulo 08 de 19
    Estado e missões
    ------------------------------------------------------------
    Estado do jogo, capítulo 1, progresso salvo e garagem.
@@ -18,6 +18,7 @@ function nearestCar(maxD){
   var best=null,bd=maxD||4.6;
   cars.forEach(function(c){
     if(c.mode==='police'||c.mode==='roadblock')return;
+    if(c.wrecked)return; /* destroço explodido não se usa mais (diretor) */
     var d=dist2d(P.x,P.z,c.x,c.z);
     if(d<bd){bd=d;best=c;}
   });
@@ -172,10 +173,11 @@ function addWanted(n,why){
   if(P.wanted>before){sfx('star');P.crimeCd=4;policeHiddenT=0;searchToastShown=false;lastKnown={x:P.x,z:P.z};}
   if(why&&P.wanted>before)toast('★'.repeat(P.wanted),why,1700);
 }
-function damage(n){
+function damage(n,opts){
   if(P.dead)return;
-  if(typeof COVER!=='undefined'&&COVER.on&&!(typeof AIM!=='undefined'&&AIM.active))n*=0.35; /* agachado atrás da cobertura */
-  if(P.armor>0){var absorbed=Math.min(P.armor,n*0.65);P.armor-=absorbed;n-=absorbed;}
+  var lethal=opts&&opts.lethal; /* explosão dentro do carro: colete/cobertura não salvam */
+  if(!lethal&&typeof COVER!=='undefined'&&COVER.on&&!(typeof AIM!=='undefined'&&AIM.active))n*=0.35; /* agachado atrás da cobertura */
+  if(!lethal&&P.armor>0){var absorbed=Math.min(P.armor,n*0.65);P.armor-=absorbed;n-=absorbed;}
   P.health-=n;sfx('hurt');
   showHealthBar(); /* barrinha de vida sobe no canto inferior esquerdo */
   if(P.health<=0){P.health=0;showHealthBar();wasted();}
@@ -194,6 +196,16 @@ function busted(){
 }
 function respawn(){
   flatTire=0;removeSpikeStrip();clearRoadblock();removeHeli();
+  /* seguro da Lúcia: se o esportivo explodiu, um igual espera na mansão —
+     senão a missão 2 travava pra sempre. O destroço continua inutilizável. */
+  if(heroCar.wrecked&&typeof repairCarVisual==='function'){
+    heroCar.wrecked=false;heroCar.health=100;heroCar.burning=0;heroCar.speed=0;
+    heroCar.x=MANSION.carX;heroCar.z=MANSION.carZ;heroCar.heading=0;heroCar.mode='parked';
+    repairCarVisual(heroCar);
+    heroCar.mesh.position.set(heroCar.x,groundHeight(heroCar.x,heroCar.z),heroCar.z);
+    heroCar.mesh.rotation.set(0,0,0);
+    setTimeout(function(){toast('💗 SEGURO DA LÚCIA','O esportivo explodido foi trocado — o novo tá na mansão',3600);},600);
+  }
   if(P.inCar){P.inCar.mode='parked';P.inCar.speed=0;P.inCar=null;}
   P.x=MANSION.spawnX;P.z=MANSION.spawnZ;P.y=groundHeight(P.x,P.z);P.jumpY=0;P.heading=0.7;P.health=100;P.armor=Math.max(P.armor,25);
   P.speed=0;P.spinVel=0;P.shake=0; /* bug: velocidade/giro da morte vazavam pro respawn */
@@ -211,6 +223,7 @@ function respawn(){
   syncMeshes(0);saveGame(true);
 }
 function clearPolice(){
+  if(typeof clearFootCops==='function')clearFootCops();
   police.forEach(function(c){
     var i=cars.indexOf(c);if(i>=0)cars.splice(i,1);
     scene.remove(c.mesh);
@@ -333,7 +346,7 @@ function loadSave(){
       for(var si=1;si<=5;si++)if(d.sideDone[si])cleanDone[si]=true;
     }
     d.sideDone=cleanDone;
-    d.hulkSaved=!!d.hulkSaved;d.hulkGone=!!d.hulkGone;
+    d.hulkSaved=!!d.hulkSaved;d.hulkGone=!!d.hulkGone;d.heroWrecked=!!d.heroWrecked;
     d.minutes=(typeof d.minutes==='number'&&isFinite(d.minutes))?d.minutes:null;
     if(typeof d.sideWeapon!=='string')d.sideWeapon=null;
     var seenIds={},cleanCars=[];
@@ -366,7 +379,7 @@ function saveGame(force){
       health:Math.round(P.health),armor:Math.round(P.armor),
       ownedCars:ownedCars,heroColor:heroCar.color,
       sideDone:SIDE.done,hulkSaved:SIDE.hulkSaved,hulkGone:SIDE.hulkGone,sideWeapon:SIDE.weapon,
-      heroX:Math.round(heroCar.x*10)/10,heroZ:Math.round(heroCar.z*10)/10,heroHeading:heroCar.heading,
+      heroX:Math.round(heroCar.x*10)/10,heroZ:Math.round(heroCar.z*10)/10,heroHeading:heroCar.heading,heroWrecked:!!heroCar.wrecked,
       minutes:Math.round(gameMinutes),
       ammo:(typeof WEAPONS!=='undefined')?{pistola:WEAPONS.pistola.ammo,fuzil:WEAPONS.fuzil.ammo,doze:WEAPONS.doze.ammo,granada:WEAPONS.granada.ammo}:null,
       savedAt:Date.now()};
@@ -409,7 +422,8 @@ function resetProgress(){
     if(c.ownedId&&c.ownedId!=='hero'){var i=cars.indexOf(c);if(i>=0)cars.splice(i,1);scene.remove(c.mesh);}
   });
   heroCar.color=0xff2e5a;if(heroCar.paintMat)heroCar.paintMat.color.setHex(0xff2e5a);
-  heroCar.health=100;heroCar.owner='player';heroCar.ownedId='hero';
+  heroCar.health=100;heroCar.wrecked=false;heroCar.burning=0;heroCar.owner='player';heroCar.ownedId='hero';
+  if(typeof repairCarVisual==='function')repairCarVisual(heroCar);
   clearPolice();
 }
 function restoreFromSave(d){
@@ -438,6 +452,12 @@ function restoreFromSave(d){
     heroCar.x=d.heroX;heroCar.z=d.heroZ;heroCar.heading=d.heroHeading||0;heroCar.speed=0;heroCar.mode='parked';
     heroCar.mesh.position.set(heroCar.x,groundHeight(heroCar.x,heroCar.z),heroCar.z);
     heroCar.mesh.rotation.set(0,heroCar.heading,0);
+  }
+  if(d.heroWrecked){ /* destroço salvo continua destroço */
+    heroCar.wrecked=true;heroCar.health=0;heroCar.mode='parked';heroCar.speed=0;
+    heroCar.dmg={front:1,left:1,right:1,rear:1,roof:1};
+    if(typeof applyDentVisual==='function')applyDentVisual(heroCar);
+    if(heroCar.paintMat)heroCar.paintMat.color.setHex(0x1c1a1e);
   }
   /* carros comprados voltam pra garagem da oficina */
   ownedCars.forEach(function(o,i){
@@ -502,8 +522,11 @@ function renderShop(){
     {name:'Trocar a placa',price:300,desc:'Some com as estrelas na hora.',fn:function(){
       if(P.wanted<=0){toast('FICHA LIMPA','Você não tá procurado agora',2000);return false;}
       P.wanted=0;clearPolice();toast('PLACA NOVA','O xerife perdeu seu rastro',2600);return true;}},
-    {name:'Revisão completa',price:200,desc:'Carro consertado, vida e colete cheios.',fn:function(){
-      var c=paintTargetCar();if(c)c.health=100;flatTire=0;P.health=100;P.armor=100;
+    {name:'Revisão completa',price:200,desc:'Carro consertado (até destroço explodido volta), vida e colete cheios.',fn:function(){
+      var c=paintTargetCar();
+      if(c){c.health=100;c.wrecked=false;c.burning=0;
+        if(typeof repairCarVisual==='function')repairCarVisual(c);}
+      flatTire=0;P.health=100;P.armor=100;
       toast('REVISÃO FEITA','Prontos pro próximo trabalho',2400);return true;}}
   ].forEach(function(s){
     var btn=document.createElement('button');
@@ -522,7 +545,8 @@ function buyCar(item){
   if(existing){
     var car=cars.filter(function(c){return c.ownedId===existing.id;})[0]||(existing.id==='hero'?heroCar:null);
     if(car&&car!==P.inCar){
-      car.x=165;car.z=-58;car.heading=Math.PI;car.speed=0;car.mode='parked';car.health=Math.max(car.health,70);
+      car.x=165;car.z=-58;car.heading=Math.PI;car.speed=0;car.mode='parked';
+      if(!car.wrecked)car.health=Math.max(car.health,70); /* destroço continua destroço */
       car.susp=null;car._parkKey=null;alignCarToTerrain(car,0,0);
     }
     toast('CARRO NA OFICINA',existing.name+' te esperando lá fora',2600);sfx('door');renderShop();saveGame(true);return;

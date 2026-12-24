@@ -1,5 +1,5 @@
 /* ============================================================
-   GT NEON 6 — Cidade Neon · módulo 15 de 18
+   GT NEON 6 — Cidade Neon · módulo 15 de 19
    Câmera e HUD
    ------------------------------------------------------------
    Câmera, HUD, minimapa e animação ambiente.
@@ -90,6 +90,33 @@ function drawMinimap(time){
   mapCtx.fillStyle='#a9c6de';polyPath(CITY_POLY);mapCtx.fill();
   mapCtx.fillStyle='#f2cf9a';polyPath(PENINSULA_POLY);mapCtx.fill();polyPath(ISLAND_POLY);mapCtx.fill();
   mapCtx.strokeStyle='#2e7fd8';mapCtx.lineWidth=1.8;polyPath(CITY_POLY);mapCtx.stroke();
+  /* regiões do norte: parque, vila, condomínio, Porto Alto + lago */
+  if(typeof EXP_REGIONS!=='undefined'){
+    var fills={parque:'#2e9a4e',vila:'#c8a468',condo:'#7ac88a',porto:'#8a94a8'};
+    EXP_REGIONS.forEach(function(r){
+      mapCtx.fillStyle=fills[r.id];
+      mapCtx.fillRect(mx(r.x0),mz(r.z0),(r.x1-r.x0)*scale,(r.z1-r.z0)*scale);
+    });
+    mapCtx.fillStyle='#1e8ad8';
+    mapCtx.beginPath();
+    mapCtx.ellipse(mx(EXP_LAKE.x),mz(EXP_LAKE.z),EXP_LAKE.rx*scale,EXP_LAKE.rz*scale,0,0,6.29);
+    mapCtx.fill();
+    EXP_ROADS.forEach(function(rd){
+      mapCtx.strokeStyle=rd.dirt?'#a8845c':'#45455c';
+      mapCtx.lineWidth=Math.max(2,rd.w*scale);
+      mapCtx.lineCap='round';mapCtx.lineJoin='round';
+      linePath(rd.pts);mapCtx.stroke();
+    });
+    mapCtx.font='900 11px "Arial Narrow", sans-serif';mapCtx.textAlign='center';
+    EXP_REGIONS.forEach(function(r){
+      var lx=mx((r.x0+r.x1)/2),lz=mz((r.z0+r.z1)/2);
+      if(lx<24||lx>S-24||lz<16||lz>S-16)return;
+      mapCtx.fillStyle='rgba(6,10,24,.72)';
+      var w=mapCtx.measureText(r.name).width+10;
+      mapCtx.fillRect(lx-w/2,lz-9,w,17);
+      mapCtx.fillStyle='#ffffff';mapCtx.fillText(r.name,lx,lz+4);
+    });
+  }
   /* ruas e rodovias curvas */
   mapCtx.strokeStyle='#45455c';mapCtx.lineWidth=Math.max(2,ROAD_W*scale);
   ROAD_SEGMENTS.forEach(function(sg){
@@ -140,6 +167,17 @@ function drawMinimap(time){
       if(px2<8||px2>S-8||pz2<8||pz2>S-8)return;
       mapCtx.fillStyle='#ff8a3e';mapCtx.beginPath();mapCtx.arc(px2,pz2,7,0,6.29);mapCtx.fill();
       mapCtx.fillStyle='#fff';mapCtx.fillText('⛽',px2,pz2+4.5);
+    });
+  }
+  /* polícia a pé piscando */
+  if(typeof footCops!=='undefined'&&P.wanted>0){
+    footCops.forEach(function(cop){
+      if(cop.state!=='cop')return;
+      var cx2=mx(cop.mesh.position.x),cz2=mz(cop.mesh.position.z);
+      if(cx2<8||cx2>S-8||cz2<8||cz2>S-8)return;
+      mapCtx.fillStyle=Math.floor(time*3.4)%2?'#ff3b30':'#2a6ad8';
+      mapCtx.beginPath();mapCtx.arc(cx2,cz2,5,0,6.29);mapCtx.fill();
+      mapCtx.strokeStyle='#fff';mapCtx.lineWidth=1.5;mapCtx.stroke();
     });
   }
   /* police */
@@ -293,9 +331,17 @@ function updateAmbient(dt,time){
   markerIcon.rotation.y+=dt*2.6;
   markerIcon.position.y=4.2+Math.sin(time*2.6)*0.45;
   markerBeam.material.opacity=0.46+Math.sin(time*3.4)*0.12;markerBeam.rotation.y+=dt*0.7;
+  /* ITEM 06: céu e nuvens acompanham a câmera (Porto Alto fica a
+     ~1,7 km do centro antigo; sem isso a frente do tempo sumia lá).
+     A deriva usa o mesmo vento do ciclo: tempestade empurra a nuvem. */
+  skyDome.position.copy(camera.position);
+  cloudGroup.position.set(camera.position.x,0,camera.position.z);
+  var cloudWind=(typeof WEATHER!=='undefined')?WEATHER.gust:0.22;
   cloudClusters.forEach(function(cl){
-    cl.group.position.x+=cl.speed*dt;
+    cl.group.position.x+=cl.speed*(0.55+cloudWind*1.8)*dt;
+    cl.group.position.z+=cl.speed*cloudWind*0.38*dt;
     if(cl.group.position.x>760)cl.group.position.x=-760;
+    if(cl.group.position.z>760)cl.group.position.z=-760;
     cl.group.position.y=cl.baseY+Math.sin(time*0.11+cl.phase)*2.2;
   });
   updateDayCycle(dt); /* ciclo completo dia→noite em 10 minutos reais */

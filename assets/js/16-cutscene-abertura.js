@@ -1,5 +1,5 @@
 /* ============================================================
-   GT NEON 6 — Cidade Neon · módulo 16 de 18
+   GT NEON 6 — Cidade Neon · módulo 16 de 19
    Cutscene de abertura
    ------------------------------------------------------------
    Abertura cinematográfica e a fuga.
@@ -48,27 +48,34 @@ var CUT_LINES={
  27:{who:'JASON',color:'#2effc4',file:'assets/voices/27-rafa.mp3',text:'Sim.'}
 };
 var cutAudios={};
-Object.keys(CUT_LINES).forEach(function(n){
-  try{var a=new Audio(CUT_LINES[n].file);a.preload='metadata';cutAudios[n]=a;}catch(e){}
-});
+/* vozes preguiçosas: nascem na fila do preloadVoices, depois do menu —
+   27 <audio> na abertura disputavam rede/CPU com a montagem do mundo */
+function ensureCutAudio(n){
+  if(!cutAudios[n]&&CUT_LINES[n]){
+    try{var a=new Audio(CUT_LINES[n].file);a.preload='metadata';cutAudios[n]=a;}catch(e){}
+  }
+  return cutAudios[n];
+}
 /* pré-carrega as falas em fila (uma a cada 260ms) depois da abertura, pra
    nenhuma fala precisar baixar/decodificar no meio da cutscene — no aparelho
    fraco era aí que a fala pulava. Em fila pra não pesar de uma vez. */
 var voicesPreloaded=false;
 function preloadVoices(){
+  var boot=window.__gtBoot;
+  if(boot&&!boot.ready){boot.audioWanted=true;return;} /* vozes só depois do menu/mundo pronto */
   if(voicesPreloaded)return;voicesPreloaded=true;
   /* fila em ordem da história: as 10 primeiras falas (a briga e o xerife)
      vêm rápido, o resto espaçado; as broncas de batida vão no fim da fila.
      No LG K12+ baixar tudo de uma vez engasgava a renderização. */
-  Object.keys(cutAudios).forEach(function(n,i){
+  Object.keys(CUT_LINES).forEach(function(n,i){
     setTimeout(function(){
-      var a=cutAudios[n];
+      var a=ensureCutAudio(n);
       try{if(a&&a.readyState<3){a.preload='auto';a.load();}}catch(e){}
     },i<10?i*150:1500+(i-10)*320);
   });
-  Object.keys(banterAudios).forEach(function(k,i){
+  Object.keys(BANTER).forEach(function(k,i){
     setTimeout(function(){
-      var a=banterAudios[k];
+      var a=ensureBanterAudio(k);
       try{if(a&&a.readyState<3){a.preload='auto';a.load();}}catch(e){}
     },7200+i*500);
   });
@@ -131,7 +138,7 @@ function showSubtitle(line){
   $('subtitle').classList.add('show');
 }
 function playCutLine(n){
-  var a=cutAudios[n];
+  var a=ensureCutAudio(n);
   if(CUT.audio){try{CUT.audio.pause();}catch(e){}}
   CUT.audio=a||null;
   if(a){try{a.currentTime=0;a.volume=1;
@@ -139,7 +146,7 @@ function playCutLine(n){
     var pr=a.play();if(pr&&pr.catch)pr.catch(function(){});}catch(e){}}
 }
 function cutLineDur(n){
-  var a=cutAudios[n];
+  var a=ensureCutAudio(n);
   if(a&&isFinite(a.duration)&&a.duration>0.4)return a.duration;
   return CUT_LINES[n].text.length/12.5;
 }
@@ -367,7 +374,7 @@ function setShellVisible(v){
    (ficariam congelados no meio da pista) e voltam no gameplay */
 function setCutWorldClear(on){
   cars.forEach(function(c){if(c!==heroCar&&c!==CUT.policeCar)c.mesh.visible=!on;});
-  peds.forEach(function(p){p.mesh.visible=!on;});
+  peds.forEach(function(p){p.mesh.visible=!on&&!p.densityOff;});
   pickups.forEach(function(p){p.mesh.visible=on?false:!p.taken;});
 }
 /* y é altura ACIMA do chão do palco: sem somar o chão (~0,53m na avenida),

@@ -1,5 +1,5 @@
 /* ============================================================
-   GT NEON 6 — Cidade Neon · módulo 06 de 18
+   GT NEON 6 — Cidade Neon · módulo 06 de 19
    Personagens e carros
    ------------------------------------------------------------
    Protagonistas, pedestres, carros, trânsito inicial e pickups.
@@ -27,7 +27,7 @@ var pedPalettes=[
   {skin:0xf5d7b8,top:0xb04dff,bottom:0x27355e,hair:0xc86a2a,bun:true,female:true,hairStyle:'ponytail',denim:true},
   {skin:0xb97a56,top:0xff7a3e,bottom:0x1e7a6a,hair:0x2a160e,shades:true,female:true,hairStyle:'long'}
 ];
-for(var pi=0;pi<(PERF.weak?8:(PERF.mid?11:14));pi++){
+for(var pi=0;pi<14;pi++){ /* teto de construcao; degrau do celular ativa 7-14 */
   var pal=Object.assign({},pick(pedPalettes));
   if(pi%5===2&&pal.female)pal.dress=true;
   if(pi%4===1)pal.backpack=pick([0xff2e88,0x22d3ee,0xffb03a,0x6a3df0]);
@@ -60,8 +60,35 @@ for(var pi=0;pi<(PERF.weak?8:(PERF.mid?11:14));pi++){
    material sao fundidas: mais detalhe sem mais draw calls. */
 var carPaints=[0xff2e5a,0x22d3ee,0xffd23e,0x7a3df0,0x12b5a5,0xf2f2f2,0xff7a3e,0x2a6ad8,0x1c1c24,0xff8ac2,0x37e08b,0xc0c8d8];
 var matGlass=(PERF.weak||PERF.mid)
-  ?new THREE.MeshStandardMaterial({color:0x1e3a52,roughness:.16,metalness:.3,transparent:true,opacity:.68})
-  :new THREE.MeshPhysicalMaterial({color:0x1e3a52,roughness:.06,metalness:.2,envMapIntensity:1.5,transparent:true,opacity:.64});
+  ?new THREE.MeshStandardMaterial({color:0x1e3a52,roughness:.16,metalness:.3,transparent:true,opacity:.68,side:THREE.DoubleSide})
+  :new THREE.MeshPhysicalMaterial({color:0x1e3a52,roughness:.06,metalness:.2,envMapIntensity:1.5,transparent:true,opacity:.64,side:THREE.DoubleSide});
+var matGlassSimple=new THREE.MeshStandardMaterial({color:0x1e3a52,roughness:.16,metalness:.4,transparent:true,opacity:.8,side:THREE.DoubleSide});
+/* ===== ITEM 01 — VIDRO QUE TRINCA (base) =====
+   Cada vidro do carro é um PAINEL separado (para-brisa laminado,
+   laterais/traseiro temperados), não mais a cabine fundida num mesh
+   só: assim a trinca nasce no painel certo, o lateral craquelado cai
+   de verdade (mesh some + estilhaços) e o para-brisa trincado fica.
+   O sistema de trinca/quebra mora no módulo 20; aqui só nascem os
+   painéis com os 4 cantos no espaço do carro (BL,BR,TR,TL vistos de
+   fora) e o registro em userData.panes/userData.glass. */
+function glassQuadGeo(c){
+  var g=new THREE.BufferGeometry();
+  var pos=new Float32Array([].concat(c[0],c[1],c[2],c[0],c[2],c[3]));
+  var uv=new Float32Array([0,0,1,0,1,1,0,0,1,1,0,1]);
+  g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  g.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+  g.computeVertexNormals();
+  return g;
+}
+function glassPane(g,kind,corners,simple){
+  var mesh=new THREE.Mesh(glassQuadGeo(corners),simple?matGlassSimple:matGlass);
+  mesh.castShadow=false;mesh.receiveShadow=false;mesh.renderOrder=2;
+  g.add(mesh);
+  var def={kind:kind,mesh:mesh,corners:corners};
+  (g.userData.panes=g.userData.panes||[]).push(def);
+  (g.userData.glass=g.userData.glass||[]).push(mesh);
+  return def;
+}
 var matTire=new THREE.MeshStandardMaterial({color:0x141418,roughness:.95});
 var matHub=new THREE.MeshStandardMaterial({color:0xe4eaf4,roughness:.2,metalness:1});
 var matHeadlight=new THREE.MeshBasicMaterial();matHeadlight.color.setRGB(1.7,1.5,1.12);
@@ -171,7 +198,7 @@ function vehBase(type,color,detail){
     :new THREE.MeshPhysicalMaterial({color:color,roughness:.30,metalness:.28,clearcoat:1,clearcoatRoughness:.18,envMapIntensity:1.05});
   var tailMat=matTaillight.clone();
   g.userData.type=type;g.userData.paint=paint;g.userData.tailMat=tailMat;g.userData.simple=simple;
-  var blob=makeBlob(2.7,5.6,0.5);blob.position.y=0.04;blob.userData.noDeform=true;g.add(blob);g.userData.blob=blob;
+  var blob=makeBlob(2.7,5.6,0.5);blob.position.y=0.07;blob.userData.noDeform=true;g.add(blob);g.userData.blob=blob;
   return g;
 }
 function wheelMesh(r,w,simple){
@@ -218,8 +245,7 @@ function makeMoto(color,detail){
   box(0.5,0.3,0.5,chrome,0,0.34,0.32,g).castShadow=false;
   var fairing=new THREE.Mesh(roundedBox(0.52,0.62,0.5,0.14),paint);
   fairing.position.set(0,0.92,0.78);fairing.rotation.x=-0.42;fairing.castShadow=true;g.add(fairing);
-  var shield=new THREE.Mesh(roundedBox(0.46,0.5,0.05,0.02),simple?stdMat(0x1e3a52,.16,.4):matGlass);
-  shield.position.set(0,1.22,0.86);shield.rotation.x=-0.5;g.add(shield);
+  glassPane(g,'shield',[[-0.23,1.0,0.97],[0.23,1.0,0.97],[0.23,1.44,0.75],[-0.23,1.44,0.75]],simple);
   /* guidão + retrovisores */
   var bar=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.72,8),chrome);
   bar.rotation.z=Math.PI/2;bar.position.set(0,1.14,0.62);g.add(bar);
@@ -247,7 +273,6 @@ function makeMoto(color,detail){
   g.userData.wheels=[vehWheel(g,0,0.36,0.98,0.36,0.16,simple),vehWheel(g,0,0.36,-0.92,0.36,0.2,simple)];
   g.userData.dims={len:2.25,wid:0.85,height:1.45};
   g.userData.exhaust=[[0.3,0.46,-1.18]];
-  g.userData.glass=[shield];
   return g;
 }
 /* cabine de verdade pros veículos de trabalho no modo detalhado:
@@ -260,9 +285,10 @@ function vehCabInterior(g,paint,trim,W,frontZ,backZ,roofY){
   [-1,1].forEach(function(sd){
     box(0.09,roofY-1.15,0.11,paint,sd*(W/2-0.07),(roofY+1.15)/2,frontZ-0.06,g).castShadow=false; /* coluna A */
     box(0.09,roofY-1.15,0.11,paint,sd*(W/2-0.07),(roofY+1.15)/2,backZ+0.08,g).castShadow=false;  /* coluna C */
-    var sideGlass=box(0.04,roofY-1.42,depth*0.8,matGlass,sd*(W/2-0.06),(roofY+1.28)/2,midZ,g);
-    sideGlass.castShadow=false;
-    (g.userData.glass=g.userData.glass||[]).push(sideGlass);
+    var sgX=sd*(W/2-0.04),sgY0=1.28,sgY1=roofY-0.14,sgZ0=midZ-depth*0.4,sgZ1=midZ+depth*0.4;
+    glassPane(g,sd<0?'sideL':'sideR',sd<0
+      ?[[sgX,sgY0,sgZ1],[sgX,sgY0,sgZ0],[sgX,sgY1,sgZ0],[sgX,sgY1,sgZ1]]
+      :[[sgX,sgY0,sgZ0],[sgX,sgY0,sgZ1],[sgX,sgY1,sgZ1],[sgX,sgY1,sgZ0]],false);
   });
   box(W*0.80,0.30,0.42,cabDark,0,1.34,frontZ-0.42,g).castShadow=false; /* painel */
   box(0.34,0.30,0.8,cabDark,0,1.02,midZ+0.1,g).castShadow=false;       /* console */
@@ -288,8 +314,7 @@ function makeFoodTruck(color,detail){
     cabLow.position.set(0,0.80,L/2-0.95);cabLow.castShadow=true;g.add(cabLow);
     vehCabInterior(g,paint,trim,W,L/2-0.12,L/2-1.78,2.04);
   }
-  var shield=new THREE.Mesh(roundedBox(W*0.8,0.72,0.08,0.03),simple?stdMat(0x1e3a52,.16,.4):matGlass);
-  shield.position.set(0,1.5,L/2-0.12);shield.rotation.x=-0.12;g.add(shield);
+  glassPane(g,'shield',[[-W*0.4,1.14,L/2-0.08],[W*0.4,1.14,L/2-0.08],[W*0.4,1.86,L/2-0.17],[-W*0.4,1.86,L/2-0.17]],simple);
   box(W*0.98,0.34,0.24,trim,0,0.42,L/2+0.02,g);
   var boxBody=new THREE.Mesh(roundedBox(W,2.35,4.3,0.1),
     simple?paint:new THREE.MeshPhysicalMaterial({color:0xf6f2ea,roughness:.42,metalness:.12,clearcoat:.6,envMapIntensity:.8}));
@@ -323,7 +348,6 @@ function makeFoodTruck(color,detail){
     vehWheel(g,-1.05,0.42,-1.9,0.42,0.34,simple),vehWheel(g,1.05,0.42,-1.9,0.42,0.34,simple)];
   g.userData.dims={len:L+0.3,wid:W,height:3.05};
   g.userData.exhaust=[[-0.9,0.3,-L/2-0.18]];
-  (g.userData.glass=g.userData.glass||[]).push(shield);
   return g;
 }
 function makeTowTruck(color,detail){
@@ -339,8 +363,7 @@ function makeTowTruck(color,detail){
     cabLow.position.set(0,0.84,L/2-1.05);cabLow.castShadow=true;g.add(cabLow);
     vehCabInterior(g,paint,trim,W,L/2-0.14,L/2-1.98,2.04);
   }
-  var shield=new THREE.Mesh(roundedBox(W*0.8,0.74,0.08,0.03),simple?stdMat(0x1e3a52,.16,.4):matGlass);
-  shield.position.set(0,1.58,L/2-0.14);shield.rotation.x=-0.1;g.add(shield);
+  glassPane(g,'shield',[[-W*0.4,1.21,L/2-0.10],[W*0.4,1.21,L/2-0.10],[W*0.4,1.95,L/2-0.18],[-W*0.4,1.95,L/2-0.18]],simple);
   box(W*0.98,0.36,0.26,trim,0,0.44,L/2+0.02,g);
   box(1.1,0.5,0.1,chrome,0,0.78,L/2+0.1,g).castShadow=false;       /* grade */
   /* plataforma plana + trilhos */
@@ -367,7 +390,6 @@ function makeTowTruck(color,detail){
     vehWheel(g,-0.98,0.44,-1.75,0.44,0.36,simple),vehWheel(g,0.98,0.44,-1.75,0.44,0.36,simple)];
   g.userData.dims={len:L+0.3,wid:W,height:2.2};
   g.userData.exhaust=[[0.8,0.3,-L/2-0.16]];
-  (g.userData.glass=g.userData.glass||[]).push(shield);
   return g;
 }
 
@@ -424,18 +446,16 @@ function makeCar(type,color,detail){
   /* cabine de vidro afunilada + interior */
   var cabH=isSport?0.52:0.64,cabL=isPickup?1.75:(isSport?2.15:2.35),cabZ=isPickup?0.72:(isSport?-0.28:-0.12);
   var cabY=topY+cabH/2-0.05;
-  var cabGeo=new THREE.BoxGeometry(W*0.85,cabH,cabL,1,1,2);
-  (function(){
-    var pos=cabGeo.attributes.position;
-    for(var i=0;i<pos.count;i++){
-      if(pos.getY(i)>0){
-        pos.setX(i,pos.getX(i)*0.80);
-        pos.setZ(i,pos.getZ(i)+(pos.getZ(i)>0?-0.34:0.22)*(cabL/2.35));
-      }
-    }
-    cabGeo.computeVertexNormals();
-  })();
-  GL.push(xformGeo(cabGeo,0,cabY,cabZ));
+  /* ITEM 01: cabine em 4 painéis de vidro separados (mesma silhueta
+     afunilada da caixa antiga) — para-brisa laminado, laterais e
+     traseiro temperados, cada um trinca/quebra por si (módulo 20) */
+  var gY0=cabY-cabH/2,gY1=cabY+cabH/2,gXB=W*0.425,gXT=W*0.34;
+  var gZF=cabZ+cabL/2,gZR=cabZ-cabL/2;
+  var gZFT=gZF-0.34*(cabL/2.35),gZRT=gZR+0.22*(cabL/2.35);
+  glassPane(g,'shield',[[-gXB,gY0,gZF],[gXB,gY0,gZF],[gXT,gY1,gZFT],[-gXT,gY1,gZFT]],simple);
+  glassPane(g,'rear',[[gXB,gY0,gZR],[-gXB,gY0,gZR],[-gXT,gY1,gZRT],[gXT,gY1,gZRT]],simple);
+  glassPane(g,'sideL',[[-gXB,gY0,gZF],[-gXB,gY0,gZR],[-gXT,gY1,gZRT],[-gXT,gY1,gZFT]],simple);
+  glassPane(g,'sideR',[[gXB,gY0,gZR],[gXB,gY0,gZF],[gXT,gY1,gZFT],[gXT,gY1,gZRT]],simple);
   P.push(xformGeo(rb(W*0.74,0.09,cabL*0.64,0.04),0,cabY+cabH/2+0.015,cabZ-0.06)); /* teto */
   if(!simple)[-1,1].forEach(function(sd){
     P.push(xformGeo(bx(0.09,cabH*1.06,0.11),sd*W*0.375,cabY,cabZ+cabL/2-0.17,0.52,0,sd*0.10)); /* coluna A */
@@ -558,12 +578,13 @@ function makeCar(type,color,detail){
   [[P,paint,true],[T,trim,true],[C,chrome,false],[IN,cabinDark,false],[ST,seatMat,false]].forEach(function(pair){
     var m=mergedMesh(pair[0],pair[1],pair[2]);if(m)g.add(m);
   });
-  var glassMesh=mergedMesh(GL,simple?stdMat(0x1e3a52,.16,.4):matGlass,false);if(glassMesh)g.add(glassMesh);
+  var glassMesh=mergedMesh(GL,matGlass,false); /* só o espelho dos retrovisores; painéis já registrados */
+  if(glassMesh){glassMesh.castShadow=false;g.add(glassMesh);(g.userData.glass=g.userData.glass||[]).push(glassMesh);}
   var hlMesh=mergedMesh(HL,matHeadlight,false);if(hlMesh)g.add(hlMesh);
   var tlMesh=mergedMesh(TL,tailMat,false);if(tlMesh)g.add(tlMesh);
   g.userData.tailMat=tailMat;
   /* sombra de contato + feixe do farol + brilhos */
-  var blob=makeBlob(2.7,L+1.1,0.5);blob.position.y=0.04;blob.userData.noDeform=true;g.add(blob);
+  var blob=makeBlob(2.7,L+1.1,0.5);blob.position.y=0.07;blob.userData.noDeform=true;g.add(blob);g.userData.blob=blob;
   var beam=new THREE.Mesh(new THREE.ConeGeometry(1.5,7.5,18,1,true),
     new THREE.MeshBasicMaterial({color:0xffe2a8,transparent:true,opacity:0.055,depthWrite:false,
       side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));
@@ -589,7 +610,6 @@ function makeCar(type,color,detail){
   g.userData.wheels=wheels;g.userData.type=type;g.userData.paint=paint;
   g.userData.dims={len:L+0.45,wid:W+0.15,height:cabY+cabH/2+0.1};
   g.userData.exhaust=isSport?[[-0.62,0.25,-L/2-0.28],[0.62,0.25,-L/2-0.28]]:[[0.62,0.25,-L/2-0.28]];
-  g.traverse(function(o){if(o.material===matGlass){(g.userData.glass=g.userData.glass||[]).push(o);}});
   return g;
 }
 var cars=[];
@@ -605,7 +625,7 @@ function makeCarLodProxy(type,mesh){
     var pBar=new THREE.Mesh(new THREE.BoxGeometry(1.25,0.24,0.42),new THREE.MeshBasicMaterial({color:0xff3355}));
     pBar.position.set(0,1.62,-0.1);proxy.add(pBar);
   }
-  var pBlob=makeBlob(2.7,5.6,0.5);pBlob.position.y=0.04;proxy.add(pBlob);
+  var pBlob=makeBlob(2.7,5.6,0.5);pBlob.position.y=0.07;proxy.add(pBlob);
   proxy.visible=false;proxy.userData.noDeform=true;mesh.add(proxy);
   mesh.userData.lodProxyPaint=proxyPaint;
   return proxy;
@@ -729,6 +749,28 @@ function alignCarToTerrain(car,dt,quality,opts){
       w.position.y=w.userData.baseY;
     }
   });
+  /* sombra de contato fica NO CHÃO quando o carro voa (rampa/capotagem):
+     desce o blob pelo airY, espalha e enfraquece com a altura — sombra
+     colada no carro no ar é o que fazia parecer flutuando */
+  var blob=car.mesh.userData.blob;
+  if(blob){
+    var air=Math.max(0,opts.airY||0);
+    if(blob.userData.baseScaleX===undefined){
+      blob.userData.baseScaleX=blob.scale.x;blob.userData.baseScaleY=blob.scale.y;
+      blob.userData.groundY=blob.position.y;
+    }
+    blob.position.y=blob.userData.groundY-air;
+    var spread=1+Math.min(0.55,air*0.09);
+    blob.scale.set(blob.userData.baseScaleX*spread,blob.userData.baseScaleY*spread,1);
+    var entry=blob.userData.blobEntry;
+    if(entry){
+      var k=clamp(1-air*0.16,0.32,1);
+      if(Math.abs((entry.airK===undefined?1:entry.airK)-k)>0.02){
+        entry.airK=k;
+        entry.mat.opacity=clamp(entry.base*contactShadowFactor()*k,0,0.92);
+      }
+    }
+  }
   car._bodyY=bodyY;
   return bodyY;
 }
@@ -748,8 +790,11 @@ function setCarDetail(car,full){
       lodItems[i].state=-1;
     }
   }
+  var occupants=car.occupantGroup;
+  if(occupants&&occupants.parent)occupants.parent.remove(occupants);
   scene.remove(old);
   old.traverse(function(o){if(o.geometry)o.geometry.dispose();});
+  if(occupants)mesh.add(occupants); /* gente dentro continua na troca de detalhe */
   if(old.userData.paint)old.userData.paint.dispose();
   if(old.userData.tailMat)old.userData.tailMat.dispose();
   car.mesh=mesh;car.paintMat=mesh.userData.paint;car.detail=want;

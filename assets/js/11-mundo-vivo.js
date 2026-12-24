@@ -1,5 +1,5 @@
 /* ============================================================
-   GT NEON 6 — Cidade Neon · módulo 11 de 18
+   GT NEON 6 — Cidade Neon · módulo 11 de 19
    Mundo vivo
    ------------------------------------------------------------
    Pedestres, ciclo dia/noite, partículas, explosões, pegadas e natação.
@@ -13,6 +13,7 @@
 /* ================= pedestrians ================= */
 function updatePeds(dt,time){
   peds.forEach(function(ped){
+    if(ped.densityOff)return; /* cortado pelo degrau do celular */
     var m=ped.mesh;
     if(ped.personality===undefined)ped.personality=pick(['flee','flee','caller','brave','flee','caller']);
     if(ped.hp===undefined)ped.hp=60;
@@ -31,17 +32,27 @@ function updatePeds(dt,time){
       m.position.x=tmpD.x;m.position.z=tmpD.z;
       if(ped.timer<=0){
         if(ped.hp<=0){ /* renasce longe, como pedestre novo */
-          ped.hp=60;
-          var rx2=pick(AVENUES)+9.8,rz2=rand(-110,110);
-          m.position.set(rx2,groundHeight(rx2,rz2),rz2);
+          ped.hp=ped.isCop?100:60;
+          if(ped.isCop&&ped.home){m.position.set(ped.home.x,groundHeight(ped.home.x,ped.home.z),ped.home.z);}
+          else if(ped.home){m.position.set(ped.home.x+rand(-8,8),0,ped.home.z+rand(-8,8));m.position.y=groundHeight(m.position.x,m.position.z);}
+          else{
+            var rx2=pick(AVENUES)+9.8,rz2=rand(-110,110);
+            m.position.set(rx2,groundHeight(rx2,rz2),rz2);
+          }
         }
-        ped.state='flee';ped.timer=4;ped.threatX=P.x;ped.threatZ=P.z;
+        ped.state=ped.isCop?'cop':'flee';ped.timer=4;ped.threatX=P.x;ped.threatZ=P.z;
         m.rotation.x=0;m.rotation.z=0;ped.vx=0;ped.vz=0;ped.vy=0;
       }
       return;
     }
     var dx=m.position.x-P.x,dz=m.position.z-P.z;
     var d=Math.sqrt(dx*dx+dz*dz);
+    if(ped.isCop&&ped.state==='cop'&&typeof updateCopPed==='function'){
+      updateCopPed(ped,dt,time,d);return;
+    }
+    if(ped.state==='urban'&&typeof urbanPedTick==='function'){
+      urbanPedTick(ped,dt,time);return; /* item 14: dupla conversando (módulo 22) */
+    }
     /* mira apontada: mãos pra cima */
     if(typeof AIM!=='undefined'&&AIM.active&&SIDE.weapon&&d<17&&ped.state!=='fight'){
       var aimDot=(dx*Math.sin(P.heading)+dz*Math.cos(P.heading))/Math.max(0.01,d);
@@ -99,6 +110,10 @@ function updatePeds(dt,time){
           if(beach){
             var bt=clamp((m.position.x+76)/156+rand(-0.3,0.3),0,1);
             ped.dest={x:lerp(-76,80,bt),z:lerp(158,52,bt)+rand(-3,3)};
+          }else if(ped.home){
+            /* morador das terras do norte passeia em volta de casa */
+            var ha=rand(0,6.28),hr=rand(6,ped.home.r||42);
+            ped.dest={x:ped.home.x+Math.sin(ha)*hr,z:ped.home.z+Math.cos(ha)*hr};
           }else{
             var av=pick(AVENUES),side=Math.random()<0.5?-9.8:9.8;
             ped.dest={x:av+side,z:clamp(m.position.z+rand(-70,70),-118,126)};
@@ -271,7 +286,7 @@ function updateDayCycle(dt){
   fill.intensity=0.34*DAY.day+0.5*DAY.sunset+0.42*DAY.night;
   rim.intensity=0.18*DAY.day+0.38*DAY.sunset+0.55*DAY.night; /* neon rebatendo à noite */
   if('environmentIntensity' in scene)
-    scene.environmentIntensity=Math.min(quality().env,PERF.env)*(0.30+0.70*DAY.day+0.45*DAY.sunset+0.16*DAY.night);
+    scene.environmentIntensity=(PERF.mobile?mobileStep().env:Math.min(quality().env,PERF.env))*(0.30+0.70*DAY.day+0.45*DAY.sunset+0.16*DAY.night);
   /* neblina estilo San Andreas: esconde o fim do mapa e faz a cidade parecer
      gigante (pesquisa: fog + ruas sinuosas + distritos variados + marcos) */
   if(scene.fog){
@@ -318,6 +333,7 @@ function updateDayCycle(dt){
 }
 
 /* ---------- ilusão de mapa gigante (método San Andreas) ---------- */
+var ILLUSION_GROUPS=[];
 (function giantMapIllusion(){
   /* skyline distante em volta + outra cidade do outro lado do mar:
      o olho lê "metrópole sem fim", o mapa continua o da planta */
@@ -338,7 +354,7 @@ function updateDayCycle(dt){
   }
   inst.instanceMatrix.needsUpdate=true;
   if(inst.instanceColor)inst.instanceColor.needsUpdate=true;
-  scene.add(inst);
+  scene.add(inst);ILLUSION_GROUPS.push(inst);
   /* cordilheira distante no norte/oeste fechando o horizonte */
   var mMat=new THREE.MeshLambertMaterial({color:0x3a3468});
   var mN=PERF.weak?24:(PERF.mid?32:42);
@@ -353,7 +369,7 @@ function updateDayCycle(dt){
     dummy.updateMatrix();mInst.setMatrixAt(j,dummy.matrix);
   }
   mInst.instanceMatrix.needsUpdate=true;
-  scene.add(mInst);
+  scene.add(mInst);ILLUSION_GROUPS.push(mInst);
   /* placas de estrada com distâncias generosas: a viagem PARECE longa */
   function roadSign(x,z,rot,lines){
     var cv=document.createElement('canvas');
@@ -490,20 +506,24 @@ function explodeAt(x,y,z,radius,power,opts){
   P.shake=Math.max(P.shake,clamp(1.25-pd/(radius*2.6),0,1.15));
   /* dano no jogador (dentro do carro protege um pouco, mas não salva da bomba) */
   if(!opts.noPlayerDamage&&pd<radius&&!P.dead){
+    var insideBoom=!!(opts.sourceCar&&P.inCar===opts.sourceCar);
     var dmg=power*clamp(1-pd/radius,0.12,1)*(P.inCar?0.72:1);
-    if(opts.lethal&&pd<radius*0.85)dmg=Math.max(dmg,220);
-    damage(dmg);
-    if(P.health<=0||opts.lethal&&pd<radius*0.85)startSlowmo(2.6,0.18);
+    /* dentro do carro que explodiu = morte certa (bug do diretor: o colete
+       absorvia tudo e ele saía andando). Colete não salva de explosão interna. */
+    if(insideBoom||(opts.lethal&&pd<radius*0.85))dmg=Math.max(dmg,400);
+    damage(dmg,{lethal:insideBoom||!!opts.lethal});
+    if(P.health<=0||insideBoom||opts.lethal&&pd<radius*0.85)startSlowmo(2.6,0.18);
   }
   /* pedestres voam (ragdoll) e quem tá longe foge */
   peds.forEach(function(ped){
+    if(ped.densityOff)return;
     var d=dist2d(ped.mesh.position.x,ped.mesh.position.z,x,z);
     if(d<radius*0.95)pedKnock(ped,x,z,power*0.09);
     else if(d<radius*3.4)pedReact(ped,x,z,'flee');
   });
   /* carros amassam, pegam fogo e podem explodir em cadeia */
   cars.forEach(function(c){
-    if(c===opts.sourceCar)return;
+    if(c===opts.sourceCar||c.wrecked)return; /* destroço não explode de novo */
     var d=dist2d(c.x,c.z,x,z);
     if(d<radius*1.25){
       var side=carSideFrom(c,x,z);
@@ -684,22 +704,87 @@ function applyDentVisual(car){
     part.mesh.geometry.computeVertexNormals();
     part.mesh.geometry.computeBoundingSphere();
   });
-  /* vidro trincado quando o teto/frente apanha feio */
-  if(car.mesh.userData.glass){
-    var cracked=(car.dmg.roof>0.35||car.dmg.front>0.65);
-    car.mesh.userData.glass.forEach(function(gl){
-      if(gl.material===matGlass&&cracked)gl.material=dentGlassMat;
-      else if(gl.material===dentGlassMat&&!cracked)gl.material=matGlass;
-    });
-  }
+  /* vidro: trinca progressiva por painel mora no módulo 20 (ITEM 01);
+     a troca antiga de material (dentGlassMat) saiu — trinca nasce no
+     ponto do impacto e cresce, não troca de textura do nada */
 }
-function applyCarDamage(car,side,amount,fromX,fromZ){
-  if(!car||amount<=0)return;
+/* ===== DETECTOR DE BATIDAS (diretor 23/12) =====
+   Mede a força da pancada (amount ≈ velocidade de impacto, ajustado
+   pela dureza do objeto) e decide quantos níveis o dano pula:
+   encostão/raspão NÃO é batida — só arranhão no ponto exato, sem
+   subir nível; batida leve/média sobe poucos; pancada forte vindo
+   de longe no prédio pula direto (ex.: nível 1 → 9) com amassadão
+   e vidros quebrando; nível 10 é extremo ou dano acumulado — uma
+   pancada só não zera o carro salvo impacto absurdo (explosão). */
+function classifyImpact(amount,hint,hardness){
+  var a=Math.max(0,amount||0)*(hardness===undefined?1:hardness);
+  if(hint==='punch')return{tier:'punch',healthLoss:0.4,dent:0.01,glass:'crack'};
+  if(hint==='bullet')return{tier:'bullet',healthLoss:1.2,dent:0.02,glass:'crack'};
+  if(a<4.2)return{tier:'scratch',healthLoss:0,dent:0,glass:'none'};
+  if(a<10)return{tier:'light',healthLoss:2+(a-4.2)*0.9,dent:0.06+(a-4.2)*0.012,glass:'crack'};
+  if(a<18)return{tier:'medium',healthLoss:8+(a-10)*1.6,dent:0.13+(a-10)*0.02,glass:'crack'};
+  if(a<30)return{tier:'strong',healthLoss:21+(a-18)*2.6,dent:0.29+(a-18)*0.028,glass:'crack'};
+  if(a<46)return{tier:'huge',healthLoss:Math.min(88,52+(a-30)*3.6),dent:0.63+(a-30)*0.02,glass:'shatter'};
+  return{tier:'absurd',healthLoss:100,dent:1,glass:'shatter'};
+}
+/* arranhão visível no ponto exato do contato: decalque com riscos
+   claros sobre a pintura, preso na lateral/frente/traseira do carro.
+   Oficina remove todos (repairCarVisual). */
+var _scratchTex=null;
+function addCarScratch(car,side,localX,localZ){
+  if(!car||!car.mesh)return;
+  if(!_scratchTex){
+    var cv=document.createElement('canvas');cv.width=256;cv.height=96;
+    var g=cv.getContext('2d');g.clearRect(0,0,256,96);
+    for(var i=0;i<9;i++){
+      var y=14+Math.random()*68;
+      g.strokeStyle='rgba(235,240,248,'+(0.55+Math.random()*0.4).toFixed(2)+')';
+      g.lineWidth=1+Math.random()*2.2;
+      g.beginPath();g.moveTo(8+Math.random()*40,y);
+      g.lineTo(180+Math.random()*68,y+(Math.random()-0.5)*16);g.stroke();
+      g.strokeStyle='rgba(20,20,28,0.5)';g.lineWidth=1;
+      g.beginPath();g.moveTo(10,y+2.5);g.lineTo(220,y+2.5+(Math.random()-0.5)*12);g.stroke();
+    }
+    _scratchTex=new THREE.CanvasTexture(cv);
+  }
+  var dims=car.dims||{len:4.9,wid:2.1};
+  var m=new THREE.Mesh(new THREE.PlaneGeometry(1.05,0.42),
+    new THREE.MeshBasicMaterial({map:_scratchTex,transparent:true,depthWrite:false,
+      polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}));
+  m.renderOrder=2;
+  if(side==='left'){m.position.set(-dims.wid/2-0.015,0.72,clamp(localZ,-(dims.len/2-0.75),dims.len/2-0.75));m.rotation.y=-Math.PI/2;}
+  else if(side==='right'){m.position.set(dims.wid/2+0.015,0.72,clamp(localZ,-(dims.len/2-0.75),dims.len/2-0.75));m.rotation.y=Math.PI/2;}
+  else if(side==='rear'){m.position.set(clamp(localX,-0.8,0.8),0.72,-dims.len/2-0.015);m.rotation.y=Math.PI;}
+  else{m.position.set(clamp(localX,-0.8,0.8),0.72,dims.len/2+0.015);}
+  car.mesh.add(m);
+  (car.scratches=car.scratches||[]).push(m);
+  if(car.scratches.length>14){var old=car.scratches.shift();car.mesh.remove(old);}
+}
+function applyCarDamage(car,side,amount,fromX,fromZ,hint,hardness){
+  if(!car||amount<=0||car.wrecked)return;
+  var hit=classifyImpact(amount,hint,hardness);
+  /* ponto do impacto no espaço do carro (arranhão/amassado nascem onde bateu) */
+  var localX=0,localZ=0;
+  if(fromX!==undefined&&fromZ!==undefined){
+    var dx=fromX-car.x,dz=fromZ-car.z;
+    var sin=Math.sin(car.heading),cos=Math.cos(car.heading);
+    localX=dx*cos-dz*sin;localZ=dx*sin+dz*cos;
+  }
+  if(hit.tier==='scratch'){
+    /* encostão/raspão: arranhão no lugar exato + raspão real (skid),
+       sem subir nível, sem trinca, sem amassado */
+    addCarScratch(car,side,localX,localZ);
+    if(dist2d(car.x,car.z,P.x,P.z)<40)
+      playRealSlice('skid',0.16,rand(1.25,1.5),rand(0,1.2),0.32,panFor(car.x,car.z),5200);
+    return;
+  }
+  /* ITEM 01: o vidro do lado atingido trinca/quebra junto (módulo 20);
+     pancada enorme estilhaça os temperados todos de uma vez */
+  if(hit.glass==='shatter'&&typeof glassShatterAll==='function')glassShatterAll(car);
+  else if(typeof glassDamage==='function')glassDamage(car,side,amount,fromX,fromZ,hint);
   if(!car.dmg)car.dmg={front:0,left:0,right:0,rear:0,roof:0};
-  /* teto por batida: nenhuma batida sozinha destroça o carro */
-  var eff=Math.min(amount,40);
-  car.dmg[side]=clamp((car.dmg[side]||0)+eff/170,0,1);
-  car.health=clamp(car.health-eff*0.55,0,100);
+  car.dmg[side]=clamp((car.dmg[side]||0)+hit.dent,0,1);
+  car.health=clamp(car.health-hit.healthLoss,0,100);
   /* ponto do impacto no espaço do carro: o amassado nasce onde bateu */
   if(fromX!==undefined&&fromZ!==undefined){
     var dx=fromX-car.x,dz=fromZ-car.z;
@@ -710,18 +795,58 @@ function applyCarDamage(car,side,amount,fromX,fromZ){
       ?clamp(localZ,-2,2):clamp(localX,-0.8,0.8);
   }
   applyDentVisual(car);
-  if(car.health<=0&&!car.burning){
+  if(car.health<=0&&!car.burning&&!car.wrecked){
     car.burning=3.6;
     if(P.inCar===car)toast('🔥 CARRO PEGANDO FOGO!','Sai daí antes que exploda, sócio!',3200);
+    else if(typeof fleeCarOccupants==='function')fleeCarOccupants(car); /* motorista/passageiro fogem do fogo */
   }
 }
 function repairCarVisual(car){
   car.dmg={front:0,left:0,right:0,rear:0,roof:0};car.dmgPoint={};
+  /* oficina restaura arranhão, amassado, vidro e nível de dano */
+  if(car.scratches){car.scratches.forEach(function(m){
+    if(m.parent)m.parent.remove(m);
+    if(m.geometry)m.geometry.dispose();if(m.material)m.material.dispose();});
+    car.scratches=[];}
   car.burning=0;car.flipped=false;car.rollAngle=0;car.rollVel=0;
+  if(car.health>0)car.wrecked=false; /* só volta a andar consertado de verdade */
   if(car.paintMat&&typeof car.color==='number')car.paintMat.color.setHex(car.color);
+  if(typeof glassRepair==='function')glassRepair(car); /* ITEM 01: vidro restaurado exato */
   applyDentVisual(car);
 }
 /* fumaça do escapamento + motor detonado + fogo */
+/* ===== FUMAÇA DO ESCAPAMENTO DINÂMICO (diretor 23/12) =====
+   10 níveis de dano acumulado, derivados da saúde que já existe
+   (sem sistema paralelo): nível 1 = só amassado, fumaça cinza
+   normal; nível 2 = motor começa a falhar e a fumaça escurece um
+   pouquinho, quase imperceptível; daí escurece nível a nível —
+   cor, densidade e quantidade ao acelerar — até meio preta no
+   nível 10. Quem olha o escapamento lê o estado do carro sem texto.
+   Conserto na oficina restaura a saúde → nível/cor/falha zeram. */
+function carDamageLevel(car){
+  if(!car)return 1;
+  var health=(typeof car.health==='number'&&isFinite(car.health))?car.health:100;
+  var dmg=clamp(1-health/100,0,1);
+  return clamp(1+Math.floor(dmg*10+1e-6),1,10); /* +epsilon: 80 de saúde é nível 3, não 2 */
+}
+function exhaustSmokeColor(level){
+  var t=Math.pow(clamp((level-1)/9,0,1),1.12); /* gradual, sem degrau */
+  var r=Math.round(lerp(184,23,t)),g=Math.round(lerp(188,23,t)),b=Math.round(lerp(196,28,t));
+  return (r<<16)|(g<<8)|b;
+}
+/* falha do motor: tosse irregular que derruba giro/força por instantes.
+   Nível 1 = 1 (sem falha); nível 2 = tosse leve; nível 10 = engasgo
+   fundo. Modula o motor por RPM já autorizado — nenhum som novo. */
+function carMisfireFactor(car,time){
+  var level=carDamageLevel(car);
+  if(level<2||!car)return 1;
+  if(car._misfireSeed===undefined)car._misfireSeed=Math.random()*40;
+  var depth=0.035+(level-2)/8*0.17;             /* 3,5% → 20,5% de perda */
+  var t=(typeof time==='number'?time:0)+car._misfireSeed;
+  var cough=Math.sin(t*6.7)*Math.sin(t*2.83+1.3)*Math.sin(t*11.9+0.6);
+  var dip=clamp((cough-0.30)/0.70,0,1);
+  return 1-depth*dip*dip;
+}
 function carExhaustWorld(car,local){
   var sin=Math.sin(car.heading),cos=Math.cos(car.heading);
   return{x:car.x+local[0]*cos+local[2]*sin,
@@ -734,7 +859,13 @@ function updateCarFx(car,dt,throttle){
   var moving=Math.abs(car.speed)>0.6;
   var isPlayer=P.inCar===car;
   if((isPlayer||car.mode==='traffic'||car.mode==='police')&&(moving||isPlayer)){
-    car.exhaustAcc=(car.exhaustAcc||0)+dt*(isPlayer?(2.2+Math.abs(throttle||0)*9+Math.abs(car.speed)*0.22):3.2);
+    /* escapamento dinâmico: cor/densidade/quantidade pelo nível 1–10;
+       na tosse da falha sai um bafo mais escuro junto */
+    var lvl=carDamageLevel(car),lvlK=(lvl-1)/9;
+    var misfire=carMisfireFactor(car,elapsed);
+    var rateMul=1+lvlK*0.85+(misfire<0.94?0.7:0);
+    car.exhaustAcc=(car.exhaustAcc||0)+dt*rateMul*
+      (isPlayer?(2.2+Math.abs(throttle||0)*9+Math.abs(car.speed)*0.22):3.2);
     var pipes=car.mesh.userData.exhaust||[[0.62,0.25,-2.6]];
     while(car.exhaustAcc>=1){
       car.exhaustAcc-=1;
@@ -742,11 +873,13 @@ function updateCarFx(car,dt,throttle){
         var w=carExhaustWorld(car,local);
         var back=0.8+Math.abs(car.speed)*0.05;
         spawnPuff(w.x,w.y,w.z,{
-          color:car.health<35?0x3c3c44:0xb8bcc4,
-          size:rand(0.28,0.5)+(isPlayer?Math.abs(throttle||0)*0.35:0),
+          color:exhaustSmokeColor(lvl),
+          size:rand(0.34,0.58)+(isPlayer?Math.abs(throttle||0)*0.35:0)+lvlK*0.26,
           vx:-Math.sin(car.heading)*back+rand(-0.3,0.3),
           vy:rand(0.7,1.5),vz:-Math.cos(car.heading)*back+rand(-0.3,0.3),
-          life:rand(0.7,1.5),opacity:isPlayer?0.34+Math.abs(throttle||0)*0.3:0.26,grow:2.6,drag:0.55});
+          life:rand(0.7,1.5)+lvlK*0.5,
+          opacity:(isPlayer?0.36+Math.abs(throttle||0)*0.3:0.32)+lvlK*0.32,
+          grow:2.6,drag:0.55});
       });
     }
   }
@@ -754,7 +887,7 @@ function updateCarFx(car,dt,throttle){
     var d2=car.dims||{len:4.9,height:1.5};
     var fx=car.x+Math.sin(car.heading)*d2.len*0.36,fz=car.z+Math.cos(car.heading)*d2.len*0.36;
     spawnPuff(fx,groundHeight(car.x,car.z)+d2.height*0.72,fz,{
-      color:car.health<25?0x2c2c32:0x8a8e96,size:rand(0.6,1.1),
+      color:exhaustSmokeColor(carDamageLevel(car)),size:rand(0.6,1.1),
       vy:rand(1.8,3.2),vx:rand(-0.4,0.4),vz:rand(-0.4,0.4),
       life:rand(1,2),opacity:0.55,grow:2.4,drag:0.6});
   }
@@ -765,16 +898,24 @@ function updateCarFx(car,dt,throttle){
         color:pick([0xff8a3e,0xff5a2e,0xffd23e,0x2c2c32]),size:rand(0.9,1.8),
         vy:rand(2.6,5),life:rand(0.5,1.2),opacity:0.85,grow:2.2,additive:Math.random()<0.7});
     }
-    if(car.burning<=0&&car.health<=0){
+    if(car.burning<=0&&car.health<=0&&!car.wrecked){
+      var wasPlayerCar=P.inCar===car;
       explodeAt(car.x,groundHeight(car.x,car.z)+0.8,car.z,10.5,105,
-        {sourceCar:car,wanted:P.inCar===car?0:0});
-      car.health=0;car.speed=0;car.mode='parked';
+        {sourceCar:car,wanted:0});
+      /* vira DESTROÇO: preto, amassado, motor morto — não entra, não dirige,
+         não volta pro trânsito nem pra polícia. Só oficina/seguro restauram. */
+      car.wrecked=true;car.health=0;car.speed=0;car.steer=0;car.mode='parked';car.burning=0;
       car.dmg={front:1,left:1,right:1,rear:1,roof:1};applyDentVisual(car);
+      if(typeof glassShatterAll==='function')glassShatterAll(car); /* ITEM 01/02: explosão estilhaça */
       if(car.paintMat)car.paintMat.color.setHex(0x1c1a1e);
-      if(P.inCar===car){
-        P.inCar=null;P.x=car.x+3.2;P.z=car.z;P.mesh.visible=true;P.partner.visible=true;
+      if(typeof hideCarOccupants==='function')hideCarOccupants(car);
+      if(wasPlayerCar){
+        P.inCar=null;P.speed=0;P.mesh.visible=true;P.partner.visible=true;
+        P.x=car.x+3.2;P.z=car.z;P.y=groundHeight(P.x,P.z);
         P.partner.position.set(car.x-3.2,groundHeight(car.x-3.2,car.z),car.z);
-        if(!P.dead)damage(38);
+        syncMeshes(0);updateTouchLabels();
+        /* o dano letal já foi aplicado no explodeAt (dentro do carro) */
+        if(!P.dead)damage(400,{lethal:true});
       }
     }
   }

@@ -1,5 +1,5 @@
 /* ============================================================
-   GT NEON 6 — Cidade Neon · módulo 01 de 18
+   GT NEON 6 — Cidade Neon · módulo 01 de 19
    Núcleo
    ------------------------------------------------------------
    Helpers, detecção de hardware, renderer, céu, sol, nuvens e luzes.
@@ -30,6 +30,13 @@ var canvas=$('c');
 var IS_TOUCH=false;
 try{IS_TOUCH=window.matchMedia('(pointer:coarse)').matches||((navigator.maxTouchPoints||0)>0&&Math.min(window.screen.width,window.screen.height)<900);}catch(e){}
 document.body.classList.add(IS_TOUCH?'mobile':'pc');
+/* TV/aparelho fraco (diretor 23/12): TV não é celular (sem toque, tela
+   grande) e caía no perfil PC ultra — era o "carregando pra sempre" na
+   sala. Agora TV e aparelho fraco ganham o MESMO teto mediano legível
+   do celular (960×540 interno, densidade/LOD/sombra do degrau, ultra só
+   manual com aviso), sem virar interface de toque e sem pixelar. */
+var IS_TV=false;
+try{IS_TV=/smarttv|smart-tv|tizen|webos|web0s|netcast|hbbtv|android tv|googletv|google tv|bravia|viera|nettv|appletv|apple tv|fire tv|roku|crkey|chromecast|vidaa/i.test(navigator.userAgent||'');}catch(e){}
 /* ============ MODO FOTO (opt-in, pedido do diretor: print em qualidade máxima) ============
    Só entra se o diretor pedir: botão MODO FOTO no menu ou ?foto=ultra na URL.
    Fora isso, nada muda: o detector de hardware continua mandando no jogo normal.
@@ -87,10 +94,19 @@ function appSize(){
     h=Math.min(h-y,Math.round(vv.height));
   }
   if(visibleRect&&!fsActive()){
-    var x2=Math.max(x,visibleRect.x),y2=Math.max(y,visibleRect.y);
-    var r=Math.min(x+w,visibleRect.x+visibleRect.w);
-    var b=Math.min(y+h,visibleRect.y+visibleRect.h);
-    if(r-x2>=120&&b-y2>=80){x=x2;y=y2;w=r-x2;h=b-y2;}
+    /* retângulo de OUTRA orientação/tamanho (girar o celular): o
+       IntersectionObserver só avisa quando a FRAÇÃO visível muda — se o
+       iframe estava 100% visível em pé e continua 100% deitado, ele não
+       avisa e o rect velho (estreito e alto) espremia o palco deitado
+       numa janelinha. Rect que não cabe na janela atual é velho: ignora
+       e usa a janela inteira até a medição nova chegar. */
+    var vr=visibleRect,iw=window.innerWidth,ih=window.innerHeight;
+    if(vr.x>=-2&&vr.y>=-2&&vr.x+vr.w<=iw+2&&vr.y+vr.h<=ih+2){
+      var x2=Math.max(x,vr.x),y2=Math.max(y,vr.y);
+      var r=Math.min(x+w,vr.x+vr.w);
+      var b=Math.min(y+h,vr.y+vr.h);
+      if(r-x2>=120&&b-y2>=80){x=x2;y=y2;w=r-x2;h=b-y2;}
+    }
   }
   return{x:x,y:y,w:Math.max(1,w),h:Math.max(1,h)};
 }
@@ -111,12 +127,14 @@ function syncAppSize(){
   return s;
 }
 syncAppSize();
+var visProbeEl=null,visObserver=null,visSeenW=0,visSeenH=0;
 (function watchVisibleRect(){
   var probe=$('visProbe');
   if(!probe||typeof IntersectionObserver==='undefined')return;
+  visProbeEl=probe;
   var th=[];for(var i=0;i<=100;i++)th.push(i/100);
   try{
-    new IntersectionObserver(function(entries){
+    visObserver=new IntersectionObserver(function(entries){
       var e=entries[entries.length-1];
       if(!e)return;
       var r=e.intersectionRect;
@@ -126,9 +144,22 @@ syncAppSize();
       /* palco mudou de tamanho/lugar: renderer e câmera acompanham */
       if(typeof onViewportChange==='function')onViewportChange();
       else syncAppSize();
-    },{threshold:th}).observe(probe);
+    },{threshold:th});
+    visObserver.observe(probe);
   }catch(err){}
 })();
+/* Girar/redimensionar nem sempre dispara o IntersectionObserver (fração
+   visível igual = sem aviso, rect velho). Quando a JANELA muda de tamanho,
+   força uma medição nova re-observando a sonda: a entrada fresca chega no
+   frame seguinte e o palco encaixa na área visível de verdade, deitado ou
+   em pé. A guarda de tamanho evita loop com o próprio aviso do observer. */
+function refreshVisibleRect(){
+  if(!visObserver||!visProbeEl)return;
+  var w=window.innerWidth,h=window.innerHeight;
+  if(w===visSeenW&&h===visSeenH)return;
+  visSeenW=w;visSeenH=h;
+  try{visObserver.unobserve(visProbeEl);visObserver.observe(visProbeEl);}catch(e){}
+}
 /* Tela cheia + trava horizontal, UM pedido só, na página inteira.
    A versão antiga tentava em cadeia (página → body → canvas) com timeout
    de 900ms: em celular lento o pedido seguinte chegava com a tela cheia
@@ -218,14 +249,43 @@ var QUALITY=[
 /* registro grafico global: sombras de contato (blob) e pos-processamento.
    No aparelho fraco nao ha mapa de sombra — o blob ancora personagem, carro
    e predio no chao; no forte ele recua e a sombra de verdade assume. */
-var blobMats=[],composer=null,bloomPass=null;
+var blobMats=[],composer=null,bloomPass=null,aoPass=null;
+/* oclusão ambiental: SSAO de verdade no PC/aparelho com composer;
+   no celular fraco vale o AO de contato assado (blob + base dos prédios),
+   sem custo de pós-processamento — modo leve pixelado intacto. */
+function aoFactor(){return (typeof SETTINGS!=='undefined'&&SETTINGS.ao===false)?0.35:1;}
+/* SOMBRA DE CONTATO SEMPRE VISÍVEL (feedback do diretor 23/12: na print
+   o carro parecia flutuar). O blob NÃO é enfeite do SSAO: é o que assenta
+   carro/personagem/prop no chão. Por isso ele NÃO desaba quando o AO é
+   desligado (antes caía pra 35% justamente sem SSAO/sombra de mapa) e
+   fica MAIS forte sem mapa de sombra e sobre asfalto molhado escuro,
+   onde o preto perdia contraste. Com mapa de sombra ele recua, mas
+   continua presente embaixo do objeto (a sombra projetada é deslocada
+   pelo sol; o contato é o que cola a roda/pé no chão). */
+function contactShadowFactor(){
+  var shadowOn=(typeof PERF!=='undefined'&&PERF.mobile)
+    ?mobileStep().shadow>0
+    :(typeof quality==='function'&&quality().shadow>0&&
+      typeof PERF!=='undefined'&&PERF.shadow>0);
+  var ao=(typeof SETTINGS!=='undefined'&&SETTINGS.ao===false)?0.85:1;
+  var wet=(typeof WET!=='undefined'&&WET)?clamp(WET.level||0,0,1):0;
+  return (shadowOn?0.74:1.22)*ao*(1+wet*0.38);
+}
+function refreshContactShadows(){
+  var f=contactShadowFactor();
+  blobMats.forEach(function(b){
+    b.mat.opacity=clamp(b.base*f*(b.airK===undefined?1:b.airK),0,0.92);
+  });
+}
 /* configurações do menu ESC (pedido do diretor): otimização de veículos
    (os outros simples, só o do jogador detalhado), blur/bloom, gráfico
    manual ou automático e trava de mouse. Ficam guardadas no aparelho. */
 var SETTINGS=(function(){
   /* modo do diretor: TODOS os carros detalhados com interior, igual ao
      do jogador (ligado por padrão; desligar volta pra otimização antiga) */
-  var s={allDetailed:true,blur:true,gfx:'auto',mouseLock:true};
+  var s={allDetailed:true,blur:true,gfx:'auto',mouseLock:true,ao:true,resolution:'auto',
+    weather:'auto',rain:'auto',fog:'auto',wetReflect:true,textureQuality:'normal',parallax:'auto',
+    grassBend:'auto',leaves:'auto',rainFx:'auto',urbanLife:'auto',mobileQuality:'auto',fpsTarget:'auto'}; /* qualidade no celular: automatico MEDIANO adaptativo e o padrao; meta de FPS no recomendado (diretor 23/12) */ /* EXPERIMENTAIS (diretor 23/12): pesado nasce no automático seguro */ /* rodada 23/12: clima (06) + textura 4K opcional DESLIGADA (07) + parallax auto (08) */
   if(PHOTO_MODE){s.allDetailed=true;return s;} /* print: tudo detalhado */
   try{
     var raw=window.localStorage&&window.localStorage.getItem('gtneon6-settings');
@@ -237,6 +297,20 @@ var SETTINGS=(function(){
          undefined e derrubava o init inteiro: só inteiro válido entra */
       if(d.gfx==='auto'||(typeof d.gfx==='number'&&isFinite(d.gfx)&&Math.floor(d.gfx)===d.gfx&&d.gfx>=0&&d.gfx<QUALITY.length))s.gfx=d.gfx;
       if(typeof d.mouseLock==='boolean')s.mouseLock=d.mouseLock;
+      if(typeof d.ao==='boolean')s.ao=d.ao;
+      if(d.resolution==='auto'||[480,720,1080,1440].indexOf(d.resolution)>=0)s.resolution=d.resolution;
+      if(['auto','clear','cloudy','rain','storm','clearing'].indexOf(d.weather)>=0)s.weather=d.weather;
+      if(['auto','on','off'].indexOf(d.rain)>=0)s.rain=d.rain;
+      if(['auto','dense','low','off'].indexOf(d.fog)>=0)s.fog=d.fog;
+      if(typeof d.wetReflect==='boolean')s.wetReflect=d.wetReflect;
+      if(['normal','high','4k'].indexOf(d.textureQuality)>=0)s.textureQuality=d.textureQuality;
+      if(['auto','on','low','off'].indexOf(d.parallax)>=0)s.parallax=d.parallax;
+      if(['auto','on','low','off'].indexOf(d.grassBend)>=0)s.grassBend=d.grassBend;
+      if(['auto','on','low','off'].indexOf(d.leaves)>=0)s.leaves=d.leaves;
+      if(['auto','max','low','off'].indexOf(d.rainFx)>=0)s.rainFx=d.rainFx;
+      if(['auto','max','off'].indexOf(d.urbanLife)>=0)s.urbanLife=d.urbanLife;
+      if(['auto','leve','mediano','alta','ultra'].indexOf(d.mobileQuality)>=0)s.mobileQuality=d.mobileQuality;
+      if(d.fpsTarget==='auto'||d.fpsTarget==='free'||d.fpsTarget===30||d.fpsTarget===60)s.fpsTarget=d.fpsTarget;
     }
   }catch(e){}
   return s;
@@ -245,6 +319,150 @@ function saveSettings(){
   if(PHOTO_MODE)return;
   try{window.localStorage.setItem('gtneon6-settings',JSON.stringify(SETTINGS));}catch(e){}
 }
+/* ============ QUALIDADE NO CELULAR — MEDIANO LEGÍVEL (diretor 23/12) ============
+   O pixelado antigo (520px no lado maior) era INJOGÁVEL: não dava pra
+   entender carro, pedestre e letreiro. Agora o padrão no celular é
+   MEDIANO, moderado e legível, com piso de legibilidade — nem fundo
+   pixelado, nem ultra igual ao PC. São 5 degraus vivos:
+     0 LEVE     640×360  textura 50%  densidade 42%  sem sombra de mapa
+     1 MEDIANO− 800×450  textura 70%  densidade 62%  sem sombra de mapa
+     2 MEDIANO  960×540  textura 85%  densidade 80%  sombra 384  ← padrão
+     3 ALTO     1152×648 textura 100% densidade 95%  sombra 512
+     4 ULTRA    1280×720 textura 100% densidade 100% sombra 768 (opcional!)
+   AUTOMÁTICO/RECOMENDADO (padrão, direção do diretor): FPS ESTÁVEL +
+   visual intermediário bom — estabilidade de frame acima de pico de
+   FPS, sem engasgo e sem oscilação de degrau, mantendo o piso legível.
+   Nasce no degrau do perfil estudado do aparelho (ou MEDIANO) e o FPS
+   real, em janela móvel de 1,5s, ajusta pra entregar a META escolhida
+   (RECOMENDADO/30/60/LIVRE): sobe só com folga sustentada por vários
+   segundos, desce se faltar, e depois de descer trava a subida por um
+   tempo (histerese forte). Ultra NUNCA entra sozinho: só manual, com
+   aviso de que pode travar — por conta e risco de quem ligou.
+   LEVE/MEDIANO/ALTA/ULTRA manuais forçam o degrau mesmo se o detector
+   achar o aparelho fraco, e a escolha persiste.
+   ESTUDO DO APARELHO: nos primeiros segundos de gameplay mede FPS,
+   tempo de frame (p95) e sinais de memória, guarda o perfil daquele
+   aparelho (localStorage) e nas próximas vezes já começa no degrau
+   certo; recalibra de leve se o FPS mudar muito.
+   PC não passa por aqui: ultra por padrão, detector intacto. */
+var MOBILE_STEPS=[
+  {name:'LEVE',    maxLong:640, maxShort:360,maxPixels:230400,tex:0.50,density:0.42,lod:0.55,shadow:0,  fogFar:820, aniso:1,env:0,   peds:7, q:0},
+  {name:'MEDIANO−',maxLong:800, maxShort:450,maxPixels:360000,tex:0.70,density:0.62,lod:0.72,shadow:0,  fogFar:980, aniso:2,env:0.18,peds:9, q:1},
+  {name:'MEDIANO', maxLong:960, maxShort:540,maxPixels:518400,tex:0.85,density:0.80,lod:0.88,shadow:384,fogFar:1120,aniso:4,env:0.30,peds:11,q:2},
+  {name:'ALTO',    maxLong:1152,maxShort:648,maxPixels:746496,tex:1.00,density:0.95,lod:1.00,shadow:512,fogFar:1260,aniso:4,env:0.42,peds:13,q:3},
+  {name:'ULTRA',   maxLong:1280,maxShort:720,maxPixels:921600,tex:1.00,density:1.00,lod:1.08,shadow:768,fogFar:1400,aniso:8,env:0.55,peds:14,q:3}
+];
+var MOBILE_AUTO_MIN=1,MOBILE_AUTO_MAX=3; /* automático vive no mediano: nunca fundo, nunca ultra */
+function mobileModeStep(mode){
+  return mode==='leve'?0:(mode==='mediano'?2:(mode==='alta'?3:(mode==='ultra'?4:2))); /* auto nasce no mediano/perfil */
+}
+function mobileQualityLabel(mode){
+  return mode==='leve'?'LEVE':(mode==='mediano'?'MEDIANO':(mode==='alta'?'ALTA':(mode==='ultra'?'ULTRA ⚠️':'AUTOMÁTICO')));
+}
+function fpsTargetLabel(t){
+  return t===30?'30 FPS':(t===60?'60 FPS':(t==='free'?'LIVRE':'RECOMENDADO'));
+}
+var mobileStepIdx=mobileModeStep(SETTINGS.mobileQuality);
+var mobileAutoCap=MOBILE_AUTO_MAX; /* bateria fraca abaixa o teto do automático */
+var mobileAdapt={good:0,bad:0,lastChange:0,lockUpUntil:0,lastFps:0,evals:0};
+function mobileStep(){return MOBILE_STEPS[clamp(mobileStepIdx,0,MOBILE_STEPS.length-1)];}
+/* custo relativo de cada degrau (pixels + densidade + sombra): serve pra
+   traduzir o FPS medido num degrau pro FPS estimado em outro — é assim
+   que o estudo recomenda e que o aviso de "meta impossível" é calculado,
+   sem fingir que entrega o que o aparelho não aguenta. */
+var MOBILE_STEP_COST=[0.42,0.62,1.00,1.42,1.85];
+function mobileEstFpsAtStep(estMediano,step){
+  step=clamp(Math.round(step),0,4);
+  return estMediano/MOBILE_STEP_COST[step];
+}
+function mobileEstFromMeasured(fps,step){
+  step=clamp(Math.round(step),0,4);
+  return Math.min(95,fps*MOBILE_STEP_COST[step]); /* FPS estimado no MEDIANO */
+}
+/* RECOMENDADO (puro): do FPS estimado no MEDIANO sai o ponto de FPS
+   ESTÁVEL + visual intermediário bom, com margem de folga (não é o pico):
+   prefere 60 no MEDIANO a 60 raspando no ALTO, e 30 no ALTO a 45
+   oscilando — estabilidade acima de pico, piso legível sempre. */
+function mobileRecommend(estMediano){
+  var est=Math.max(5,estMediano||0);
+  if(est>=78)return{fps:60,step:3,quality:'ALTA',est:est};       /* folga de sobra: 60 estável no alto */
+  if(est>=58)return{fps:60,step:2,quality:'MEDIANO',est:est};    /* 60 estável no mediano */
+  if(est>=44)return{fps:30,step:3,quality:'ALTA',est:est};       /* 30 cravado com visual alto */
+  if(est>=33)return{fps:30,step:2,quality:'MEDIANO',est:est};    /* 30 estável no mediano */
+  if(est>=24)return{fps:30,step:1,quality:'MEDIANO−',est:est};
+  return{fps:30,step:0,quality:'LEVE',est:est};                  /* aparelho sofrendo: leve legível */
+}
+/* meta viável? (puro) Compara o FPS estimado no degrau escolhido com a
+   meta: abaixo de 80% da meta é impossível naquele degrau — avisa e
+   devolve o recomendado viável. LIVRE nunca é "impossível". */
+function mobileAssessTarget(estMediano,target,step){
+  var rec=mobileRecommend(estMediano);
+  if(target==='free'||target==='auto')return{feasible:true,rec:rec,estAtStep:mobileEstFpsAtStep(estMediano,step)};
+  var estAt=mobileEstFpsAtStep(estMediano,step);
+  return{feasible:estAt>=target*0.80,rec:rec,estAtStep:estAt,target:target,step:step};
+}
+/* decisão adaptativa PURA (sem DOM/three): estado + FPS da janela móvel
+   + meta (30/60/'free') → novo estado. Estabilidade acima de pico:
+   sobe só com folga sustentada (várias avaliações + cooldown longo),
+   desce se faltar pra meta, e depois de descer a subida fica travada
+   por 20s (histerese) — nada de sobe-desce oscilando o visual. */
+function mobileAdaptiveDecision(st,fps,now,autoCap,target){
+  var step=st.step,good=st.good||0,bad=st.bad||0,lastChange=st.lastChange||0;
+  var lockUpUntil=st.lockUpUntil||0;
+  var cap=(typeof autoCap==='number')?autoCap:MOBILE_AUTO_MAX;
+  var changed=false,reason='';
+  var sinceChange=now-lastChange;
+  var upAt,downAt,upNeed,downNeed;
+  if(target===60){upAt=58.5;downAt=50;upNeed=8;downNeed=3;}        /* 60: só sobe colado no teto, desce abaixo de 50 */
+  else if(target==='free'){upAt=52;downAt=20;upNeed=6;downNeed=2;} /* livre: qualidade manda, só emergência desce */
+  else{upAt=44;downAt=26;upNeed=8;downNeed=3;}                     /* 30 (e recomendado): folga grande pra subir */
+  if(fps>=upAt){
+    good+=1;bad=0;
+    if(step<cap&&good>=upNeed&&sinceChange>=9000&&now>=lockUpUntil){
+      step++;good=0;changed=true;reason='fps-alto';lastChange=now;
+    }
+  }else if(fps<downAt){
+    bad+=(fps<18?2:1);good=0;
+    var floor=(fps<20)?0:MOBILE_AUTO_MIN; /* emergência só com FPS no chão */
+    if(step>floor&&bad>=downNeed&&sinceChange>=4500){
+      step--;bad=0;changed=true;reason='fps-baixo';lastChange=now;
+      lockUpUntil=now+20000; /* desceu: não volta a subir por 20s */
+    }
+  }else{good=0;bad=0;} /* faixa do meio: fica onde está, sem oscilar */
+  return{step:step,good:good,bad:bad,lastChange:lastChange,lockUpUntil:lockUpUntil,changed:changed,reason:reason};
+}
+/* densidade viva: meshes instanciados (grama, árvores, arbustos, flores,
+   juncos, pedras, pinheiros, mata da expansão) registram a contagem
+   cheia; o degrau mostra só a fração dele via mesh.count — subir de
+   degrau faz a vegetação aparecer, descer alivia sem reconstruir nada.
+   Colisor de árvore/pedra cortada pela densidade é ignorado na física
+   (densityFrac), pra nada invisível barrar o jogador. */
+var MOBILE_DENSITY=[];
+function mobileDensityRegister(mesh){
+  if(!mesh||!mesh.isInstancedMesh)return mesh;
+  MOBILE_DENSITY.push({mesh:mesh,full:mesh.count});
+  return mesh;
+}
+function mobileDensityFrac(){return (typeof PERF!=='undefined'&&PERF.mobile)?mobileStep().density:1;}
+function applyMobileDensity(){
+  if(typeof PERF==='undefined'||!PERF.mobile)return;
+  var frac=mobileStep().density;
+  for(var i=0;i<MOBILE_DENSITY.length;i++){
+    var d=MOBILE_DENSITY[i];
+    d.mesh.count=Math.max(0,Math.round(d.full*frac));
+  }
+  if(typeof peds!=='undefined'&&peds&&peds.length){
+    var want=mobileStep().peds;
+    peds.forEach(function(ped,pi){
+      var off=pi>=want;
+      ped.densityOff=off;
+      if(off)ped.mesh.visible=false;
+      else if(typeof lodTimer!=='undefined')lodTimer=0; /* LOD decide a volta */
+    });
+  }
+  if(typeof lodTimer!=='undefined')lodTimer=0;
+}
+
 var neonSignPts=[]; /* posições dos letreiros: a fotometria do HDR usa pra fechar a exposição encarando neon */
 var facadePts=[];   /* prédios com janela acesa: idem, fachada clara no quadro fecha um pouco */
 function detectGPU(){
@@ -289,44 +507,277 @@ var HW=(function(){
   var start=Math.max(0,cap-1);
   return{gpu:gpu,gpuClass:gpuClass,cores:cores,mem:mem,dpr:dpr,cap:cap,start:start,saveData:saveData,slowNet:slowNet};
 })();
+/* ============ ESTUDO DO APARELHO (diretor 23/12) ============
+   O perfil estudado fica guardado NESTE aparelho: FPS estimado no
+   MEDIANO, recomendado (FPS estável + visual bom) e degrau certo.
+   Na próxima vez o AUTOMÁTICO já começa nesse degrau, sem recalibrar
+   do zero; o estudo dos primeiros segundos só confirma/recalibra de
+   leve se o FPS mudar muito. Assinatura = GPU+núcleos+RAM+tela: se
+   trocar de aparelho/navegador, o perfil velho é ignorado. */
+var DEVICE_PROFILE_KEY='gtneon6-device-profile';
+function deviceSignature(){
+  return [HW.gpu||'?',HW.cores||0,HW.mem===null?'?':HW.mem,
+    Math.max(window.screen.width,window.screen.height),
+    Math.min(window.screen.width,window.screen.height)].join('|');
+}
+/* teto mediano: celular, TV ou aparelho fraco (GPU software/fraca, pouca
+   RAM/núcleos ou teto detectado baixo). PC forte (GTX 970 do diretor)
+   não entra: cap>=3 e GPU de verdade seguem no perfil PC de sempre. */
+var CAPPED_DEVICE=IS_TOUCH||IS_TV||HW.gpuClass==='software'||HW.gpuClass==='fraca'||
+  (HW.mem!==null&&HW.mem<=2)||(HW.cores>0&&HW.cores<=2)||HW.cap<=2;
+var DEVICE_KIND=IS_TOUCH?'celular':(IS_TV?'TV':'aparelho fraco');
+function loadDeviceProfile(){
+  if(PHOTO_MODE||!CAPPED_DEVICE)return null;
+  try{
+    var raw=window.localStorage&&window.localStorage.getItem(DEVICE_PROFILE_KEY);
+    if(!raw)return null;
+    var p=JSON.parse(raw);
+    if(!p||p.v!==1||p.sig!==deviceSignature())return null;
+    if(!(p.est>5&&p.est<120))return null;
+    return p;
+  }catch(e){return null;}
+}
+function saveDeviceProfile(p){
+  if(PHOTO_MODE)return;
+  try{window.localStorage.setItem(DEVICE_PROFILE_KEY,JSON.stringify(p));}catch(e){}
+}
+var deviceProfile=loadDeviceProfile();
+/* estimativa inicial do FPS no MEDIANO: perfil estudado manda; sem ele,
+   chute conservador pelo detector (o estudo corrige nos 1ºs segundos) */
+var deviceEst=(function(){
+  if(deviceProfile)return deviceProfile.est;
+  if(HW.gpuClass==='software')return 16;
+  if(HW.gpuClass==='fraca'||(HW.mem!==null&&HW.mem<=3))return 34;
+  if(HW.gpuClass==='forte')return 66;
+  return 46;
+})();
+var deviceStudied=!!deviceProfile; /* já estudado em sessão anterior */
+function deviceRecommended(){return mobileRecommend(deviceEst);}
+function effectiveFpsTarget(){
+  if(SETTINGS.fpsTarget===30||SETTINGS.fpsTarget===60)return SETTINGS.fpsTarget;
+  if(SETTINGS.fpsTarget==='free')return 'free';
+  return deviceRecommended().fps; /* RECOMENDADO: FPS estável + visual bom */
+}
+if(CAPPED_DEVICE&&!PHOTO_MODE&&SETTINGS.mobileQuality==='auto'&&deviceProfile){
+  /* começa no degrau certo do aparelho, sem recalibrar do zero */
+  mobileStepIdx=clamp(Math.round(deviceProfile.step),0,MOBILE_AUTO_MAX);
+}
 /* ============ PERFIL MOBILE (diretor: celular fraco tem que rodar) ============
    O detector classifica o celular em fraco / médio / forte e o perfil manda
-   em TUDO que pesa, já na construção do mundo: teto de pixels internos
-   (imagem pixelada de propósito, HUD continua nítido), textura menor, menos
-   grama/props/árvores, sem mapa de sombra nem bloom nos fracos/médios, LOD
-   mais perto e carro de NPC simples. PC não passa por aqui: PERF neutro. */
+   nos tetos de construção do mundo; o DEGRAU vivo (mediano legível por
+   padrão, HUD/minimapa sempre nítidos em resolução cheia, separados do
+   3D) recorta resolução/densidade/LOD/sombra depois. PC: PERF neutro. */
 var PERF=(function(){
   var base={tier:'pc',mobile:false,weak:false,mid:false,strong:false,
     maxLong:1e9,maxShort:1e9,maxPixels:1e12,textureScale:1,aniso:8,
     grass:0,grassPlanes:3,detail:1,lod:1,shadow:1e9,bloom:1,env:1,
     clouds:17,cloudPuffs:11,fx:200,hud:0,fogFar:1e9};
-  if(PHOTO_MODE||!IS_TOUCH)return base;
-  var weak=HW.cap<=2||HW.gpuClass==='fraca'||HW.gpuClass==='software'||
+  if(PHOTO_MODE||!CAPPED_DEVICE)return base;
+  var weak=IS_TV||HW.cap<=2||HW.gpuClass==='fraca'||HW.gpuClass==='software'||
     (HW.mem!==null&&HW.mem<=3)||(HW.cores>0&&HW.cores<=4);
   var strong=!weak&&HW.cap>=4&&HW.gpuClass==='forte'&&(HW.mem===null||HW.mem>=6);
+  /* tetos de construcao: o degrau vivo recorta resolucao/densidade depois.
+     shadow 768 = teto do ULTRA manual; bloom so nasce se o ULTRA ja estiver
+     escolhido ao abrir (composer custa memoria; automatico nao usa). */
+  var ultraBoot=SETTINGS.mobileQuality==='ultra';
   if(weak)return{tier:'fraco',mobile:true,weak:true,mid:false,strong:false,
-    maxLong:520,maxShort:300,maxPixels:150000,textureScale:0.5,aniso:1,
-    grass:2400,grassPlanes:2,detail:0.32,lod:0.55,shadow:0,bloom:0,env:0,
-    clouds:6,cloudPuffs:4,fx:90,hud:0.5,fogFar:820};
+    maxLong:960,maxShort:540,maxPixels:518400,textureScale:0.85,aniso:4,
+    grass:6800,grassPlanes:2,detail:0.60,lod:0.88,shadow:768,bloom:ultraBoot?0.40:0,env:0.55,
+    clouds:8,cloudPuffs:5,fx:110,hud:0.38,fogFar:1120};
   if(strong)return{tier:'forte',mobile:true,weak:false,mid:false,strong:true,
-    maxLong:960,maxShort:540,maxPixels:500000,textureScale:1,aniso:4,
-    grass:9000,grassPlanes:3,detail:0.8,lod:0.85,shadow:512,bloom:0.35,env:0.4,
-    clouds:12,cloudPuffs:7,fx:150,hud:0.25,fogFar:1200};
+    maxLong:960,maxShort:540,maxPixels:518400,textureScale:0.85,aniso:4,
+    grass:11000,grassPlanes:3,detail:1,lod:0.88,shadow:768,bloom:0.35,env:0.55,
+    clouds:12,cloudPuffs:7,fx:150,hud:0.25,fogFar:1120};
   return{tier:'médio',mobile:true,weak:false,mid:true,strong:false,
-    maxLong:680,maxShort:390,maxPixels:240000,textureScale:0.5,aniso:2,
-    grass:5200,grassPlanes:3,detail:0.55,lod:0.7,shadow:0,bloom:0,env:0,
-    clouds:10,cloudPuffs:6,fx:130,hud:0.38,fogFar:980};
+    maxLong:960,maxShort:540,maxPixels:518400,textureScale:0.85,aniso:4,
+    grass:9000,grassPlanes:3,detail:0.80,lod:0.88,shadow:768,bloom:ultraBoot?0.40:0,env:0.55,
+    clouds:10,cloudPuffs:6,fx:130,hud:0.32,fogFar:1120};
 })();
 if(PERF.mobile){
   document.body.classList.add('mobile-'+PERF.tier);
-  /* teto do celular: fraco/médio nunca sobem pra nível com sombra+bloom;
-     forte para no ALTO com sombra 512. Começa um nível abaixo, com folga. */
-  HW.cap=Math.min(HW.cap,PERF.strong?3:2);
-  HW.start=Math.min(HW.start,PERF.weak?1:(PERF.mid?1:2));
+  document.body.classList.add('capped-device');
+  if(IS_TV)document.body.classList.add('tv-device');
+  /* o degrau manda: resolucao/textura/LOD/nevoa do degrau inicial
+     (mediano no automatico) entram no PERF antes do mundo nascer */
+  var bootStep=mobileStep();
+  PERF.maxLong=bootStep.maxLong;PERF.maxShort=bootStep.maxShort;
+  PERF.maxPixels=bootStep.maxPixels;PERF.textureScale=bootStep.tex;
+  PERF.aniso=bootStep.aniso;PERF.lod=bootStep.lod;PERF.fogFar=bootStep.fogFar;
+  HW.cap=3; /* nivel grafico acompanha o degrau (ALTO no maximo; ultra e degrau, nao nivel) */
+  HW.start=bootStep.q;
   if(PERF.weak||PERF.mid)SETTINGS.allDetailed=false; /* NPC simples; o seu detalha ao entrar */
 }
 var qMax=HW.cap;
 var qIndex=HW.start;
+/* aplica um degrau do celular de verdade: resolução interna, textura
+   (redesenha no tamanho do degrau), densidade, LOD, sombra, névoa e
+   reflexo do ambiente. Manual força; automático só chama daqui pelo
+   FPS. PC: não faz nada. */
+function applyMobileStep(idx,why){
+  if(!PERF.mobile||PHOTO_MODE)return false;
+  idx=clamp(Math.round(idx),0,MOBILE_STEPS.length-1);
+  var prevTex=mobileStep().tex;
+  mobileStepIdx=idx;
+  var st=mobileStep();
+  PERF.maxLong=st.maxLong;PERF.maxShort=st.maxShort;PERF.maxPixels=st.maxPixels;
+  PERF.textureScale=st.tex;PERF.aniso=st.aniso;PERF.lod=st.lod;PERF.fogFar=st.fogFar;
+  qIndex=st.q;
+  document.body.classList.toggle('mq-leve',idx===0);
+  document.body.classList.toggle('mq-mediano',idx>=1&&idx<=3);
+  document.body.classList.toggle('mq-ultra',idx===4);
+  applyMobileDensity();
+  if(typeof applyQuality==='function')applyQuality();
+  if(typeof parallaxApplySettings==='function')parallaxApplySettings(); /* efeito caro acompanha o degrau */
+  if(Math.abs(st.tex-prevTex)>0.001&&typeof redrawProceduralTextures==='function'){
+    /* textura no tamanho do degrau: redesenha depois de um respiro pra
+       não travar o quadro da troca; a janela de FPS é zerada na troca */
+    setTimeout(function(){try{redrawProceduralTextures();}catch(e){}},60);
+  }
+  if(typeof refreshMobileQualityUI==='function')refreshMobileQualityUI();
+  return true;
+}
+/* texto do recomendado + aviso honesto de meta impossível neste aparelho */
+function mobileRecText(){
+  var rec=deviceRecommended();
+  var base='⭐ Recomendado neste aparelho: '+rec.fps+' FPS estável · '+rec.quality+
+    (deviceStudied?' (aparelho estudado)':' (estuda nos 1ºs segundos de jogo)');
+  var target=effectiveFpsTarget();
+  var step=(SETTINGS.mobileQuality==='auto')?mobileStepIdx:mobileModeStep(SETTINGS.mobileQuality);
+  var a=mobileAssessTarget(deviceEst,target,step);
+  if(!a.feasible){
+    return base+'. ⚠️ '+target+' FPS em '+MOBILE_STEPS[step].name+
+      ' não cabe aqui (estimado ~'+Math.round(a.estAtStep)+' FPS) — o viável é '+
+      rec.fps+' FPS · '+rec.quality+'.';
+  }
+  return base+'.';
+}
+/* troca o modo (menu principal e ESC chamam esta mesma função: fica
+   sincronizado e persiste). Manual força o degrau na hora, mesmo se o
+   detector achar o aparelho fraco — por conta e risco do diretor. */
+function setMobileQualityMode(mode,announce){
+  if(['auto','leve','mediano','alta','ultra'].indexOf(mode)<0)mode='auto';
+  SETTINGS.mobileQuality=mode;
+  SETTINGS.gfx='auto'; /* o degrau do celular manda; gráfico manual antigo não briga */
+  saveSettings();
+  mobileAdapt={good:0,bad:0,lastChange:performance.now(),lockUpUntil:0,lastFps:mobileAdapt.lastFps||0,evals:0};
+  if(PERF.mobile){
+    var targetStep=(mode==='auto')?clamp(deviceRecommended().step,0,MOBILE_AUTO_MAX):mobileModeStep(mode);
+    applyMobileStep(targetStep,'manual');
+  }
+  refreshMobileQualityUI();
+  if(announce&&typeof toast==='function'){
+    var rec=deviceRecommended();
+    if(mode==='ultra')toast('⚠️ ULTRA NO '+DEVICE_KIND.toUpperCase()+' ATIVADO','Qualidade máxima forçada: pode pesar, derrubar o FPS ou TRAVAR o aparelho. Por sua conta e risco, diretor — o recomendado aqui é '+rec.fps+' FPS · '+rec.quality+'.',5600);
+    else if(mode==='alta')toast('📱 QUALIDADE ('+DEVICE_KIND+'): ALTA','1152×648 interno, textura cheia — forçado mesmo se o detector achar fraco.',3600);
+    else if(mode==='mediano')toast('📱 QUALIDADE ('+DEVICE_KIND+'): MEDIANO','960×540 interno, legível e moderado — forçado mesmo se o detector achar fraco.',3600);
+    else if(mode==='leve')toast('📱 QUALIDADE ('+DEVICE_KIND+'): LEVE','640×360 interno, o mais leve — pra aparelho sofrendo.',3200);
+    else toast('📱 QUALIDADE ('+DEVICE_KIND+'): AUTOMÁTICO','FPS estável + visual bom: recomendado '+rec.fps+' FPS · '+rec.quality+' neste aparelho, sem oscilar o degrau.',4400);
+  }
+  return mode;
+}
+/* meta de FPS (menu principal e ESC sincronizados, persiste): o
+   automático ajusta o degrau pra entregar a meta — sobe com folga,
+   desce se faltar, com histerese. Manual de qualidade continua forçando. */
+function setFpsTarget(t,announce){
+  if(!(t==='auto'||t==='free'||t===30||t===60))t='auto';
+  SETTINGS.fpsTarget=t;
+  saveSettings();
+  mobileAdapt.good=0;mobileAdapt.bad=0;mobileAdapt.lastChange=performance.now();
+  refreshMobileQualityUI();
+  if(announce&&typeof toast==='function'){
+    var rec=deviceRecommended();
+    var eff=effectiveFpsTarget();
+    var step=(SETTINGS.mobileQuality==='auto')?mobileStepIdx:mobileModeStep(SETTINGS.mobileQuality);
+    var a=mobileAssessTarget(deviceEst,eff,step);
+    if(!a.feasible){
+      toast('⚠️ META DE '+eff+' FPS NÃO CABE AQUI','Em '+MOBILE_STEPS[step].name+' o estimado é ~'+Math.round(a.estAtStep)+
+        ' FPS neste aparelho. Recomendado viável: '+rec.fps+' FPS estável · '+rec.quality+
+        '. O automático desce o degrau pra tentar, sem fingir que entrega.',5600);
+    }else if(t==='free'){
+      toast('🎯 META DE FPS: LIVRE','Qualidade manda: o degrau sobe com folga e só desce em emergência (FPS no chão).',4000);
+    }else if(t==='auto'){
+      toast('🎯 META DE FPS: RECOMENDADO','FPS estável + visual bom neste aparelho: '+rec.fps+' FPS · '+rec.quality+'.',4200);
+    }else{
+      toast('🎯 META DE FPS: '+t,'O automático ajusta a qualidade pra segurar '+t+' FPS estável, sem oscilar o degrau.',4000);
+    }
+  }
+  return t;
+}
+function refreshMobileQualityUI(){
+  var mode=SETTINGS.mobileQuality;
+  Array.prototype.forEach.call(document.querySelectorAll('.mqChip'),function(b){
+    var on=b.getAttribute('data-mq')===mode;
+    b.classList.toggle('on',on);
+    b.setAttribute('aria-pressed',on?'true':'false');
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.fpsChip'),function(b){
+    var v=b.getAttribute('data-fps');
+    var cur=(SETTINGS.fpsTarget===30||SETTINGS.fpsTarget===60)?String(SETTINGS.fpsTarget):SETTINGS.fpsTarget;
+    var on=v===cur;
+    b.classList.toggle('on',on);
+    b.setAttribute('aria-pressed',on?'true':'false');
+  });
+  var recTxt=mobileRecText();
+  ['mqRec','mqRecEsc','mqRecExp'].forEach(function(id){
+    var el=$(id);if(el)el.textContent=recTxt;
+  });
+  var mqLabel=document.querySelector('#mqBox .mqLabel');
+  if(mqLabel)mqLabel.textContent=IS_TOUCH?'📱 CELULAR':(IS_TV?'📺 TV':'APARELHO');
+  var warn=$('mqWarn');
+  if(warn)warn.textContent=(mode==='ultra')
+    ?'⚠️ ULTRA forçado: pode travar o celular. Por sua conta e risco.'
+    :'Automático = FPS estável + visual bom. Ultra só se você quiser — pode travar.';
+  var label=mobileQualityLabel(mode)+(PERF.mobile&&mode==='auto'?' · '+mobileStep().name:'');
+  ['escMobileQuality','expMobileQuality'].forEach(function(id){
+    var el=$(id);if(el){var v=el.querySelector('.val');if(v)v.textContent=label;}
+  });
+  var flabel=fpsTargetLabel(SETTINGS.fpsTarget)+
+    (SETTINGS.fpsTarget==='auto'?' ('+deviceRecommended().fps+' FPS)':'');
+  ['escFpsTarget','expFpsTarget'].forEach(function(id){
+    var el=$(id);if(el){var v=el.querySelector('.val');if(v)v.textContent=flabel;}
+  });
+  var info=$('expMobileQualityInfo');
+  if(info&&PERF.mobile){
+    var st=mobileStep();
+    info.textContent='Agora: degrau '+st.name+' · '+st.maxLong+'×'+st.maxShort+' interno · textura '+
+      Math.round(st.tex*100)+'% · densidade '+Math.round(st.density*100)+'% · '+
+      (st.shadow?('sombra '+st.shadow):'sem sombra de mapa')+
+      (mobileAdapt.lastFps?(' · FPS medido ~'+Math.round(mobileAdapt.lastFps)):'')+
+      ' · HUD/minimapa sempre nítidos';
+  }
+}
+/* seletores do menu principal + ESC/Experimentais: mesma função, tudo
+   sincronizado. No PC o bloco do menu fica escondido (CSS body.pc). */
+(function wireMobileQualityUI(){
+  Array.prototype.forEach.call(document.querySelectorAll('.mqChip'),function(b){
+    b.addEventListener('click',function(e){e.stopPropagation();setMobileQualityMode(b.getAttribute('data-mq'),true);});
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.fpsChip'),function(b){
+    b.addEventListener('click',function(e){
+      e.stopPropagation();
+      var v=b.getAttribute('data-fps');
+      setFpsTarget(v==='30'?30:(v==='60'?60:v),true);
+    });
+  });
+  var order=['auto','leve','mediano','alta','ultra'];
+  ['escMobileQuality','expMobileQuality'].forEach(function(id){
+    var el=$(id);if(!el)return;
+    el.addEventListener('click',function(){
+      setMobileQualityMode(order[(order.indexOf(SETTINGS.mobileQuality)+1)%order.length],true);
+      if(typeof refreshEsc==='function')refreshEsc();
+    });
+  });
+  var forder=['auto',30,60,'free'];
+  ['escFpsTarget','expFpsTarget'].forEach(function(id){
+    var el=$(id);if(!el)return;
+    el.addEventListener('click',function(){
+      setFpsTarget(forder[(forder.indexOf(SETTINGS.fpsTarget)+1)%forder.length],true);
+      if(typeof refreshEsc==='function')refreshEsc();
+    });
+  });
+  refreshMobileQualityUI();
+})();
+
 /* MODO FOTO: o detector rodou igualzinho (HW guarda a leitura real do
    aparelho), mas o teto e o nível são forçados pro ULTRA aqui — antes do
    renderer, das texturas e do mundo nascerem. Sem isso o print sairia com
@@ -342,8 +793,8 @@ function quality(){return QUALITY[qIndex];}
    num quadro só (nem o botão de baixar responderia) — ele fica na maior
    resolução que aguenta, e a plaquinha mostra a resolução real do PNG. */
 var photoPRTarget=0,photoPRCurrent=0,photoPRCooldown=0;
-var dynSteps=[1,0.84,0.70,0.58],dynStep=0; /* degraus extras de pixelação (só mobile) */
-function effectiveFogFar(){return Math.min(quality().fogFar,PERF.fogFar);}
+var dynStep=0; /* legado: degrau do celular substituiu a pixelacao extra */
+function effectiveFogFar(){return PERF.mobile?mobileStep().fogFar:Math.min(quality().fogFar,PERF.fogFar);}
 function effPR(){
   var dpr=window.devicePixelRatio||1;
   /* otimização do diretor ao entrar no carro: durante a ação (tela
@@ -354,12 +805,25 @@ function effPR(){
     return clamp(320/Math.max(1,s0.h),0.05,1);
   }
   if(!PHOTO_MODE){
-    var basePR=Math.min(dpr,quality().pr);
-    if(!PERF.mobile)return basePR;
+    /* resolucao escolhida pelo diretor (ESC > Tela/Graficos): mira a altura
+       interna em px; no celular o degrau de qualidade e o teto dela */
+    if(SETTINGS.resolution!=='auto'){
+      var rs=appSize();
+      var manualPR=clamp(SETTINGS.resolution/Math.max(1,rs.h),0.2,2.5);
+      if(PERF.mobile){
+        var rLong=Math.max(rs.w,rs.h),rShort=Math.min(rs.w,rs.h);
+        manualPR=Math.min(manualPR,PERF.maxLong/rLong,PERF.maxShort/rShort,
+          Math.sqrt(PERF.maxPixels/Math.max(1,rs.w*rs.h)));
+      }
+      return manualPR;
+    }
+    if(!PERF.mobile)return Math.min(dpr,quality().pr);
+    /* celular: o DEGRAU manda na resolucao interna (mediano 960x540 no
+       padrao, legivel) — o pr baixo do nivel grafico nao pixela mais */
     var ms=appSize(),longE=Math.max(ms.w,ms.h),shortE=Math.min(ms.w,ms.h);
     var capPR=Math.min(PERF.maxLong/longE,PERF.maxShort/shortE,
       Math.sqrt(PERF.maxPixels/Math.max(1,ms.w*ms.h)));
-    return Math.max(0.16,Math.min(basePR,capPR)*dynSteps[dynStep]);
+    return Math.max(0.16,Math.min(dpr,capPR));
   }
   var s=appSize(),longEdge=Math.max(s.w,s.h);
   var pr=Math.max(dpr,2560/longEdge);
@@ -376,14 +840,23 @@ function hwNoteText(){
   bits.push(HW.mem!==null?('RAM ~'+HW.mem+'GB'):'RAM não informada');
   var folga=qIndex<qMax?' — um nível abaixo do teto, pra rodar com folga':' — já no nível mais leve que o aparelho pede';
   if(PHOTO_MODE)return 'Detector de hardware: '+bits.join(' • ')+'<br>📸 <b>MODO FOTO: ULTRA forçado</b> só pro print (o detector daria teto '+QUALITY[HW.cap].name+' neste aparelho). No jogo normal ele volta a mandar.';
-  var mob=PERF.mobile?(' Celular <b>'+PERF.tier+'</b>: resolução interna pixelada (máx. '+PERF.maxLong+'px no lado maior), textura menor, menos grama/props'+(PERF.shadow?'':', sem sombra de mapa nem bloom')+' e câmera no dedo também na vertical.'):'';
-  return 'Detector de hardware: '+bits.join(' • ')+'<br>Modo <b>'+quality().name+'</b> (teto do aparelho: '+QUALITY[qMax].name+')'+folga+'. Se ajusta sozinho pelo FPS.'+mob+' HDR '+(hdrEnabled?'<b>ligado</b> (exposição automática)':'desligado')+'.';
+  if(PERF.mobile){
+    var st=mobileStep();
+    return 'Detector de hardware: '+bits.join(' • ')+'<br>📱 Qualidade no celular: <b>'+
+      mobileQualityLabel(SETTINGS.mobileQuality)+'</b> · degrau <b>'+st.name+'</b> ('+
+      st.maxLong+'×'+st.maxShort+' interno, textura '+Math.round(st.tex*100)+'%, densidade '+
+      Math.round(st.density*100)+'%'+(st.shadow?(', sombra '+st.shadow):', sem sombra de mapa')+').'+
+      ' Meta: <b>'+fpsTargetLabel(SETTINGS.fpsTarget)+'</b>. '+mobileRecText()+
+      (SETTINGS.mobileQuality==='ultra'?' ⚠️ Ultra forçado: pode travar — por sua conta e risco.':'')+
+      ' HDR '+(hdrEnabled?'<b>ligado</b>':'desligado')+'.';
+  }
+  return 'Detector de hardware: '+bits.join(' • ')+'<br>Modo <b>'+quality().name+'</b> (teto do aparelho: '+QUALITY[qMax].name+')'+folga+'. Se ajusta sozinho pelo FPS. HDR '+(hdrEnabled?'<b>ligado</b> (exposição automática)':'desligado')+'.';
 }
 function refreshHwNote(){var el=$('hwNote');if(el)el.innerHTML=hwNoteText();}
 var renderer=new THREE.WebGLRenderer({canvas:canvas,
-  antialias:PERF.mobile?PERF.strong:qIndex>=3,
+  antialias:PERF.mobile?(SETTINGS.mobileQuality!=='leve'):qIndex>=3, /* mediano/ultra sem serrilhado; leve nasce sem AA */
   alpha:false,stencil:false,depth:true,
-  powerPreference:(PERF.weak||PERF.mid||qIndex<=1)?'low-power':'high-performance',
+  powerPreference:((PERF.mobile&&SETTINGS.mobileQuality==='leve')||(!PERF.mobile&&qIndex<=1))?'low-power':'high-performance',
   preserveDrawingBuffer:PHOTO_MODE});
 renderer.setPixelRatio(effPR());
 var bootSize=syncAppSize();
@@ -403,7 +876,7 @@ canvas.addEventListener('webglcontextrestored',function(){
   if(typeof applyQuality==='function')applyQuality();
   updateOrientationGate();
 });
-renderer.shadowMap.enabled=quality().shadow>0&&PERF.shadow>0;
+renderer.shadowMap.enabled=PERF.mobile?mobileStep().shadow>0:(quality().shadow>0&&PERF.shadow>0);
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 /* ============ HDR (pedido do diretor) ============
@@ -437,7 +910,7 @@ if('outputColorSpace' in renderer)renderer.outputColorSpace=THREE.SRGBColorSpace
 
 var scene=new THREE.Scene();
 scene.fog=new THREE.Fog(0xdd84a8,150,effectiveFogFar()); /* neblina rosada: profundidade entre cidade e montanhas */
-var camera=new THREE.PerspectiveCamera(58,bootSize.w/bootSize.h,0.5,PERF.weak?1250:(PERF.mid?1500:2200));
+var camera=new THREE.PerspectiveCamera(58,bootSize.w/bootSize.h,0.5,PERF.mobile?1900:2200);
 var MAX_ANISO=Math.min(PERF.mobile?PERF.aniso:(qIndex<=1?2:(qIndex<=3?4:8)),renderer.capabilities.getMaxAnisotropy?renderer.capabilities.getMaxAnisotropy():4);
 
 /* sky dome with sunset gradient */
@@ -445,10 +918,10 @@ var skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:fa
   uniforms:{uTime:{value:0},uDay:{value:0},uSunset:{value:1},uNight:{value:0},
     uSunDir:{value:new THREE.Vector3(0.88,0.115,-0.38).normalize()},
     uMoonDir:{value:new THREE.Vector3(-0.55,0.62,0.45).normalize()},
-    uSunVis:{value:1},uMoonVis:{value:0}},
+    uSunVis:{value:1},uMoonVis:{value:0},uStorm:{value:0},uFlash:{value:0}}, /* uStorm: ITEM 04, céu fechando na chuva */
   vertexShader:'varying vec3 vP; void main(){vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
   fragmentShader:'varying vec3 vP; uniform float uTime; uniform float uDay; uniform float uSunset; uniform float uNight;'+
-    'uniform vec3 uSunDir; uniform vec3 uMoonDir; uniform float uSunVis; uniform float uMoonVis;'+
+    'uniform vec3 uSunDir; uniform vec3 uMoonDir; uniform float uSunVis; uniform float uMoonVis; uniform float uStorm; uniform float uFlash;'+
     'float hash(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,45.164)))*43758.5453);}'+
     'vec3 grad(vec3 zen,vec3 upper,vec3 mid,vec3 low,vec3 hor,float h){'+
     'return h>0.55?mix(upper,zen,smoothstep(0.55,1.0,h)):'+
@@ -475,9 +948,14 @@ var skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:fa
     'c+=vec3(1.15,1.18,1.25)*smoothstep(0.99955,0.99985,md)*1.5*uMoonVis;'+    /* disco da lua */
     'vec3 cell=floor(dir*220.0); float star=step(0.9985,hash(cell))*smoothstep(0.10,0.55,h);'+
     'c+=vec3(0.85,0.9,1.0)*star*(0.10*uSunset+uNight)*(0.55+0.45*sin(uTime*2.0+hash(cell+7.0)*40.0));'+ /* estrelas */
+    'vec3 stormC=mix(vec3(0.16,0.18,0.23),vec3(0.34,0.37,0.43),smoothstep(-0.05,0.65,h));'+ /* nuvem pesada */
+    'stormC*=0.35+0.65*(uDay+uSunset*0.7);'+
+    'c=mix(c,stormC,uStorm*0.88);'+
+    'c+=vec3(0.72,0.80,1.0)*uFlash*(0.30+0.70*smoothstep(-0.05,0.65,h));'+ /* relâmpago clareia a nuvem (ITEM 04) */
     'c+=(hash(dir*913.7)-0.5)*0.012;'+                                          /* dither anti-banding */
     'gl_FragColor=vec4(c,1.0);}'});
-scene.add(new THREE.Mesh(new THREE.SphereGeometry(1500,PERF.weak?16:24,PERF.weak?10:16),skyMat));
+var skyDome=new THREE.Mesh(new THREE.SphereGeometry(1500,PERF.weak?16:24,PERF.weak?10:16),skyMat);
+scene.add(skyDome);
 
 /* sun + glow sprite */
 function glowTexture(inner,outer){
@@ -542,8 +1020,9 @@ var cloudClusters=[];
 var hemiLight=new THREE.HemisphereLight(0xffc4de,0x2a2660,0.68);scene.add(hemiLight);
 var sunLight=new THREE.DirectionalLight(0xff9a4d,3.15);
 sunLight.position.set(205,92,-88);
-sunLight.castShadow=quality().shadow>0&&PERF.shadow>0;
-sunLight.shadow.mapSize.set(Math.min(quality().shadow||512,PERF.shadow||512),Math.min(quality().shadow||512,PERF.shadow||512));
+sunLight.castShadow=PERF.mobile?mobileStep().shadow>0:(quality().shadow>0&&PERF.shadow>0);
+var bootShadow=PERF.mobile?(mobileStep().shadow||384):Math.min(quality().shadow||512,PERF.shadow||512);
+sunLight.shadow.mapSize.set(bootShadow,bootShadow);
 sunLight.shadow.camera.left=-84;sunLight.shadow.camera.right=84;
 sunLight.shadow.camera.top=84;sunLight.shadow.camera.bottom=-84;
 sunLight.shadow.camera.near=10;sunLight.shadow.camera.far=480;
@@ -569,7 +1048,7 @@ if(qMax>=2&&PERF.env>0&&THREE.PMREMGenerator){
     });
     var pmrem=new THREE.PMREMGenerator(renderer);
     scene.environment=pmrem.fromScene(envScene,0.05).texture;
-    scene.environmentIntensity=Math.min(quality().env,PERF.env);
+    scene.environmentIntensity=PERF.mobile?mobileStep().env:Math.min(quality().env,PERF.env);
     pmrem.dispose();
   }catch(e){if(window.console)console.warn('env',e);}
 }
@@ -585,10 +1064,66 @@ if(qMax>=3&&PERF.bloom>0&&THREE.EffectComposer&&THREE.UnrealBloomPass&&THREE.Out
       type:THREE.HalfFloatType,
       samples:(renderer.capabilities.isWebGL2?(qMax>=4?4:2):0)
     });
+    /* profundidade pra oclusão ambiental (SSAO) ler a cena */
+    hdrRT.depthTexture=new THREE.DepthTexture(bootSize.w,bootSize.h);
     composer=new THREE.EffectComposer(renderer,hdrRT);
     composer.setPixelRatio(effPR());
     composer.setSize(bootSize.w,bootSize.h);
+    [composer.renderTarget1,composer.renderTarget2].forEach(function(rt){
+      if(rt&&!rt.depthTexture)rt.depthTexture=new THREE.DepthTexture(bootSize.w,bootSize.h);
+    });
     composer.addPass(new THREE.RenderPass(scene,camera));
+    /* ===== OCLUSÃO AMBIENTAL (SSAO, pedido do diretor) =====
+       Amostra a profundidade ao redor de cada pixel: canto, beco, embaixo
+       de marquise e encostado em parede escurecem como na vida real.
+       Só existe onde já há composer (PC/aparelho forte); celular fraco
+       usa o AO de contato assado e continua leve/pixelado. */
+    if(THREE.ShaderPass){
+      aoPass=new THREE.ShaderPass({
+        uniforms:{tDiffuse:{value:null},tDepth:{value:null},
+          uNear:{value:camera.near},uFar:{value:camera.far},
+          uRes:{value:new THREE.Vector2(bootSize.w,bootSize.h)},
+          uStrength:{value:0.85}},
+        vertexShader:'varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+        fragmentShader:[
+          'varying vec2 vUv; uniform sampler2D tDiffuse; uniform sampler2D tDepth;',
+          'uniform float uNear; uniform float uFar; uniform vec2 uRes; uniform float uStrength;',
+          'float viewZ(vec2 uv){ float d=texture2D(tDepth,uv).x;',
+          '  return (uNear*uFar)/((uFar-uNear)*d-uFar); }', /* negativo, perto = maior */
+          'float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }',
+          'void main(){',
+          '  vec4 col=texture2D(tDiffuse,vUv);',
+          '  float z=viewZ(vUv);',
+          '  if(z<-420.0){ gl_FragColor=col; return; }', /* céu/longe: sem AO */
+          '  float radius=clamp(26.0/max(1.0,-z),0.004,0.05);',
+          '  float occ=0.0; float rot=hash(vUv*uRes)*6.2831;',
+          '  for(int i=0;i<12;i++){',
+          '    float a=rot+float(i)*2.39996;', /* espiral dourada */
+          '    float r=radius*(0.25+0.75*float(i)/11.0);',
+          '    vec2 off=vec2(cos(a),sin(a))*r; off.x*=uRes.y/uRes.x;',
+          '    float sz=viewZ(vUv+off);',
+          '    float dz=z-sz;', /* vizinho mais perto da câmera = oclui */
+          '    float rangeCheck=smoothstep(0.0,1.0,2.6/max(0.001,abs(dz)));',
+          '    occ+=step(0.06,dz)*rangeCheck*smoothstep(2.6,0.25,dz);',
+          '  }',
+          '  occ/=12.0;',
+          '  float ao=1.0-occ*uStrength;',
+          '  gl_FragColor=vec4(col.rgb*ao,col.a);',
+          '}'
+        ].join('\n')
+      });
+      aoPass.enabled=SETTINGS.ao!==false;
+      var aoRender=aoPass.render.bind(aoPass);
+      aoPass.render=function(rend,writeBuf,readBuf,dt,mask){
+        if(readBuf&&readBuf.depthTexture)aoPass.uniforms.tDepth.value=readBuf.depthTexture;
+        aoPass.uniforms.uNear.value=camera.near;
+        aoPass.uniforms.uFar.value=camera.far;
+        var s=appSize(),pr=effPR();
+        aoPass.uniforms.uRes.value.set(Math.max(2,s.w*pr),Math.max(2,s.h*pr));
+        aoRender(rend,writeBuf,readBuf,dt,mask);
+      };
+      composer.addPass(aoPass);
+    }
     bloomPass=new THREE.UnrealBloomPass(new THREE.Vector2(bootSize.w,bootSize.h),Math.min(quality().bloom,PERF.bloom)*0.8,0.42,1.02);
     composer.addPass(bloomPass);
     composer.addPass(new THREE.OutputPass());
@@ -697,46 +1232,178 @@ function applyQuality(){
   var q=quality();
   renderer.setPixelRatio(effPR());
   var qs=syncAppSize();renderer.setSize(qs.w,qs.h);
-  var wantShadow=q.shadow>0&&PERF.shadow>0;
+  var wantShadow=PERF.mobile?mobileStep().shadow>0:(q.shadow>0&&PERF.shadow>0);
   if(renderer.shadowMap.enabled!==wantShadow){
     renderer.shadowMap.enabled=wantShadow;
     scene.traverse(function(o){if(o.material)o.material.needsUpdate=true;});
   }
   sunLight.castShadow=wantShadow;
   if(scene.fog){scene.fog.far=effectiveFogFar();scene.fog.near=Math.round(effectiveFogFar()*0.13);}
-  if('environmentIntensity' in scene)scene.environmentIntensity=Math.min(q.env,PERF.env);
+  if('environmentIntensity' in scene)scene.environmentIntensity=PERF.mobile?mobileStep().env:Math.min(q.env,PERF.env);
+  if(aoPass)aoPass.enabled=SETTINGS.ao!==false&&(!PERF.mobile||mobileStepIdx>=4); /* SSAO no celular so no ULTRA opcional */
   if(composer&&bloomPass){
-    bloomPass.enabled=SETTINGS.blur&&q.bloom>0&&PERF.bloom>0;bloomPass.strength=Math.min(q.bloom,PERF.bloom)*0.8;
+    bloomPass.enabled=SETTINGS.blur&&PERF.bloom>0&&(PERF.mobile?mobileStepIdx>=4:q.bloom>0);
+    bloomPass.strength=Math.min(PERF.mobile?0.5:q.bloom,PERF.bloom)*0.8;
     composer.setPixelRatio(effPR());
     composer.setSize(qs.w,qs.h);
   }
-  blobMats.forEach(function(b){b.mat.opacity=b.base*(wantShadow?0.5:1);});
+  refreshContactShadows(); /* contato sempre visível, com ou sem mapa de sombra */
   if(typeof cloudClusters!=='undefined')cloudClusters.forEach(function(cl,i){cl.group.visible=(i/cloudClusters.length)<q.clouds;});
-  var shadowSize=Math.min(q.shadow,PERF.shadow);
+  var shadowSize=PERF.mobile?mobileStep().shadow:Math.min(q.shadow,PERF.shadow);
   if(wantShadow&&sunLight.shadow.mapSize.x!==shadowSize){
     sunLight.shadow.mapSize.set(shadowSize,shadowSize);
     if(sunLight.shadow.map){sunLight.shadow.map.dispose();sunLight.shadow.map=null;}
   }
   refreshHwNote();
 }
+/* composer roda se bloom OU oclusão ambiental estiverem ligados */
+function useComposer(){return !!(composer&&((bloomPass&&bloomPass.enabled)||(aoPass&&aoPass.enabled)));}
 applyQuality(); /* aplica o nível detectado (nuvens/fog/leitura no menu) já na abertura */
-/* bateria fraca fora da tomada: derruba o teto pra não fritar o aparelho */
+if(PERF.mobile)applyMobileStep(mobileStepIdx,'boot'); /* degrau inicial (mediano no automatico) ja valendo no menu */
+/* bateria fraca fora da tomada: PC derruba o teto; no celular o teto do
+   AUTOMÁTICO cai pro MEDIANO (manual continua forçando, por conta e risco) */
 try{
   if(!PHOTO_MODE&&navigator.getBattery)navigator.getBattery().then(function(b){
     function checkBatt(){
-      if(!b.charging&&b.level<=0.2&&qMax>0){
-        qMax--;HW.cap=qMax;
-        if(qIndex>qMax){qIndex=qMax;applyQuality();}else refreshHwNote();
-      }
+      if(!b.charging&&b.level<=0.2){
+        if(PERF.mobile){
+          mobileAutoCap=2;
+          if(SETTINGS.mobileQuality==='auto'&&mobileStepIdx>2)applyMobileStep(2,'bateria');
+        }else if(qMax>0){
+          qMax--;HW.cap=qMax;
+          if(qIndex>qMax){qIndex=qMax;applyQuality();}else refreshHwNote();
+        }
+      }else if(PERF.mobile)mobileAutoCap=MOBILE_AUTO_MAX;
     }
     checkBatt();b.addEventListener('levelchange',checkBatt);b.addEventListener('chargingchange',checkBatt);
   }).catch(function(){});
 }catch(e){}
-/* FPS real manda depois da estimativa: cai rápido (2 níveis se engasgar feio),
-   sobe devagar e só com folga sustentada — e nunca acima do teto detectado. */
+/* FPS real manda. PC: como sempre (cai rápido, sobe devagar, nunca acima
+   do teto detectado). Celular: janela móvel de 1,5s avaliada a cada 0,5s
+   só em gameplay/cutscene. AUTOMÁTICO ajusta o degrau pra entregar a
+   META de FPS (recomendado/30/60/livre) com estabilidade acima de pico:
+   sobe só com folga sustentada, desce se faltar, histerese forte.
+   Manual (leve/mediano/alta/ultra) força o degrau: o FPS não mexe —
+   mas o ESTUDO do aparelho roda igual, pra recomendação ser honesta. */
 var fpsFrames=0,fpsWindowStart=0,goodWindows=0,perfBornAt=performance.now(),qCooldownUntil=0;
+var mobileFrameTimes=[],mobileLastEval=0,mobileLastFrameAt=0;
+/* estudo: tempos de quadro dos primeiros segundos de gameplay */
+var study={frames:[],startedAt:0,done:false,announced:false,lastSave:0};
+function deviceMemorySignals(){
+  var heap=null;
+  try{
+    if(performance&&performance.memory&&performance.memory.usedJSHeapSize)
+      heap=Math.round(performance.memory.usedJSHeapSize/1048576);
+  }catch(e){}
+  return{memGB:(typeof navigator.deviceMemory==='number')?navigator.deviceMemory:null,heapMB:heap};
+}
+function finishDeviceStudy(now){
+  var f=study.frames;
+  if(f.length<60)return;
+  var span=f[f.length-1]-f[0];
+  if(span<3500)return;
+  var fps=(f.length-1)*1000/span;
+  var dts=[];
+  for(var i=1;i<f.length;i++){var d=f[i]-f[i-1];if(d>0&&d<250)dts.push(d);}
+  dts.sort(function(a,b){return a-b;});
+  var p95=dts.length?dts[Math.min(dts.length-1,Math.floor(dts.length*0.95))]:0;
+  /* engasgo conta: p95 alto derruba a estimativa (estabilidade > pico) */
+  var stableFps=p95>0?Math.min(fps,1000/Math.max(8,p95)*1.15):fps;
+  var measured=mobileEstFromMeasured(stableFps,mobileStepIdx);
+  var hadProfile=!!deviceProfile;
+  if(hadProfile){
+    /* recalibra DE LEVE: perfil conhecido pesa mais, salvo mudança grande */
+    var ratio=measured/deviceEst;
+    deviceEst=(ratio>0.72&&ratio<1.38)?(deviceEst*0.72+measured*0.28)
+                                        :(deviceEst*0.45+measured*0.55);
+  }else deviceEst=measured;
+  deviceEst=clamp(deviceEst,8,95);
+  deviceStudied=true;study.done=true;
+  var rec=deviceRecommended();
+  var sig=deviceMemorySignals();
+  deviceProfile={v:1,sig:deviceSignature(),est:Math.round(deviceEst*10)/10,
+    recFps:rec.fps,recStep:rec.step,
+    step:(SETTINGS.mobileQuality==='auto')?clamp(rec.step,0,MOBILE_AUTO_MAX):mobileStepIdx,
+    fps:Math.round(fps*10)/10,p95:Math.round(p95*10)/10,
+    memGB:sig.memGB,heapMB:sig.heapMB,samples:f.length,at:Date.now()};
+  saveDeviceProfile(deviceProfile);study.lastSave=now;
+  refreshMobileQualityUI();refreshHwNote();
+  if(!study.announced&&typeof toast==='function'&&
+     typeof P!=='undefined'&&P&&P.started){
+    study.announced=true;
+    var eff=effectiveFpsTarget();
+    var a=mobileAssessTarget(deviceEst,eff,mobileStepIdx);
+    if(!a.feasible){
+      toast('📱 APARELHO ESTUDADO','Recomendado: '+rec.fps+' FPS estável · '+rec.quality+
+        '. ⚠️ '+eff+' FPS em '+mobileStep().name+' não cabe aqui (estimado ~'+
+        Math.round(a.estAtStep)+' FPS) — sem fingir que entrega.',5600);
+    }else if(!hadProfile){
+      toast('📱 APARELHO ESTUDADO','Recomendado pra você: '+rec.fps+' FPS estável · '+rec.quality+
+        ' — FPS estável + visual bom, guardado pra próxima vez já começar certo.',4800);
+    }
+  }
+}
+function monitorMobileAdaptive(now){
+  var playing=(typeof P!=='undefined'&&P&&P.started)||
+    (typeof CUT!=='undefined'&&CUT&&CUT.active)||
+    (typeof SAD!=='undefined'&&SAD&&SAD.active);
+  if(!playing||document.hidden||escOpen){mobileFrameTimes.length=0;mobileLastFrameAt=now;return;}
+  if(mobileLastFrameAt&&now-mobileLastFrameAt>300){
+    mobileFrameTimes.length=0; /* pausa/loading não conta */
+    if(!study.done)study.frames.length=0;
+  }
+  mobileLastFrameAt=now;
+  mobileFrameTimes.push(now);
+  while(mobileFrameTimes.length&&now-mobileFrameTimes[0]>1500)mobileFrameTimes.shift();
+  /* estudo dos primeiros segundos (também no manual) */
+  if(!study.done){
+    if(!study.startedAt)study.startedAt=now;
+    study.frames.push(now);
+    if(study.frames.length>900)study.frames.shift();
+    if(now-study.startedAt>=6000)finishDeviceStudy(now);
+  }
+  if(now-mobileLastEval<500)return;
+  var n=mobileFrameTimes.length;
+  if(n<12)return;
+  var span=mobileFrameTimes[n-1]-mobileFrameTimes[0];
+  if(span<900)return; /* janela ainda enchendo: primeiros segundos de gameplay */
+  mobileLastEval=now;
+  var fps=(n-1)*1000/span;
+  mobileAdapt.lastFps=fps;mobileAdapt.evals++;
+  /* recalibração leve contínua: estimativa desliza devagar pro medido;
+     mudança grande de FPS reabre o estudo curto */
+  if(study.done){
+    var measured=mobileEstFromMeasured(Math.min(fps,62),mobileStepIdx);
+    var ratio=measured/Math.max(8,deviceEst);
+    if(ratio<0.62||ratio>1.55){
+      study.done=false;study.frames.length=0;study.startedAt=now;study.announced=true;
+    }else{
+      deviceEst=clamp(deviceEst*0.985+measured*0.015,8,95);
+      if(now-study.lastSave>30000&&deviceProfile){
+        var rec=deviceRecommended();
+        deviceProfile.est=Math.round(deviceEst*10)/10;
+        deviceProfile.recFps=rec.fps;deviceProfile.recStep=rec.step;
+        if(SETTINGS.mobileQuality==='auto')deviceProfile.step=mobileStepIdx;
+        deviceProfile.at=Date.now();
+        saveDeviceProfile(deviceProfile);study.lastSave=now;
+      }
+    }
+  }
+  if(SETTINGS.mobileQuality!=='auto')return; /* manual força o degrau */
+  var st=mobileAdaptiveDecision(
+    {step:mobileStepIdx,good:mobileAdapt.good,bad:mobileAdapt.bad,
+     lastChange:mobileAdapt.lastChange,lockUpUntil:mobileAdapt.lockUpUntil},
+    fps,now,mobileAutoCap,effectiveFpsTarget());
+  mobileAdapt.good=st.good;mobileAdapt.bad=st.bad;
+  mobileAdapt.lastChange=st.lastChange;mobileAdapt.lockUpUntil=st.lockUpUntil;
+  if(st.changed&&st.step!==mobileStepIdx){
+    mobileFrameTimes.length=0; /* janela nova no degrau novo: mede o efeito, não o passado */
+    applyMobileStep(st.step,st.reason);
+  }
+}
 function monitorPerformance(now){
   if(PHOTO_MODE)return; /* foto é cena parada: FPS baixo não derruba o ULTRA do print */
+  if(PERF.mobile){monitorMobileAdaptive(now);return;}
   if(SETTINGS.gfx!=='auto')return; /* gráfico manual no menu ESC: o FPS não mexe */
   if(document.hidden||portraitBlocked||now-perfBornAt<3000){fpsFrames=0;fpsWindowStart=now;return;}
   if(!fpsWindowStart)fpsWindowStart=now;
@@ -745,22 +1412,17 @@ function monitorPerformance(now){
   var fps=fpsFrames*1000/(now-fpsWindowStart);
   fpsFrames=0;fpsWindowStart=now;
   if(now<qCooldownUntil)return;
-  if(fps<45&&(qIndex>0||(PERF.mobile&&dynStep<dynSteps.length-1))){
-    /* engasgou feio no celular: pixela mais um degrau JUNTO com a queda de
-       nível — resolução interna é o que mais alivia GPU/RAM fraca */
-    if(PERF.mobile&&fps<34&&dynStep<dynSteps.length-1)dynStep++;
-    else if(qIndex===0&&PERF.mobile&&dynStep<dynSteps.length-1)dynStep++;
+  if(fps<45&&qIndex>0){
     qIndex=Math.max(0,qIndex-(fps<26?2:1));goodWindows=0;
     qCooldownUntil=now+1600;applyQuality();
-  }else if(fps>57&&(qIndex<qMax||dynStep>0)){
+  }else if(fps>57&&qIndex<qMax){
     goodWindows++;
     if(goodWindows>=3){
-      if(dynStep>0)dynStep--;else qIndex++;
-      goodWindows=0;qCooldownUntil=now+3200;applyQuality();
+      qIndex++;goodWindows=0;qCooldownUntil=now+3200;applyQuality();
     }
   }else goodWindows=0;
 }
 var fill=new THREE.DirectionalLight(0x7d9bff,0.5);fill.position.set(-140,110,160);
 var rim=new THREE.DirectionalLight(0xff5aa5,0.38);rim.position.set(-180,55,-150);
-if(!PERF.weak){scene.add(fill);scene.add(rim);} /* fraco: 2 luzes a menos em todo material */
+if(!PERF.weak||SETTINGS.mobileQuality==='ultra'){scene.add(fill);scene.add(rim);} /* fraco: 2 luzes a menos (ultra opcional liga) */
 var ambLight=new THREE.AmbientLight(0x6a5296,0.15);scene.add(ambLight);

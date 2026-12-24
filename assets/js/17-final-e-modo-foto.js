@@ -1,5 +1,5 @@
 /* ============================================================
-   GT NEON 6 — Cidade Neon · módulo 17 de 18
+   GT NEON 6 — Cidade Neon · módulo 17 de 19
    Final e modo foto
    ------------------------------------------------------------
    Final triste cinematográfico e modo foto.
@@ -741,7 +741,7 @@ function finishSadEnding(){
     SAD.fx.casings.forEach(function(cs){cs.life=0;cs.mesh.visible=false;});
   }
   cars.forEach(function(c){c.mesh.visible=true;});
-  peds.forEach(function(p){p.mesh.visible=true;});
+  peds.forEach(function(p){p.mesh.visible=!p.densityOff;});
   pickups.forEach(function(p){p.mesh.visible=!p.taken;});
   clearPolice();
   /* missão secundária em andamento é encerrada em silêncio */
@@ -901,7 +901,7 @@ function capturePhotoPNG(){
   /* renderiza um quadro na hora e baixa o PNG limpo (sem a plaquinha) */
   try{
     updateHDR(0); /* HDR assentado pro enquadramento da foto */
-    if(composer&&bloomPass&&bloomPass.enabled)composer.render();
+    if(useComposer())composer.render();
     else renderer.render(scene,camera);
     var a=document.createElement('a');
     a.download='gt-neon6-foto-'+quality().name.toLowerCase().replace(/\s+/g,'-')+'-'+canvas.width+'x'+canvas.height+'.png';

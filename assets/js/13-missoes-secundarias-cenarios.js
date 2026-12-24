@@ -1,5 +1,5 @@
 /* ============================================================
-   GT NEON 6 — Cidade Neon · módulo 13 de 18
+   GT NEON 6 — Cidade Neon · módulo 13 de 19
    Missões secundárias: cenários
    ------------------------------------------------------------
    Cenários, NPCs que entregam missões e atores das secundárias 01–05.
@@ -322,7 +322,7 @@ function sideShoot(){
     if(!a.dead)rayHit(a.x,a.y+1.15*a.scaleY,a.z,a.role==='hulk'?1.9:0.78,'actor',a);
   });
   peds.forEach(function(ped){
-    if(ped.state!=='down')rayHit(ped.mesh.position.x,ped.mesh.position.y+1.1,ped.mesh.position.z,0.72,'ped',ped);
+    if(!ped.densityOff&&ped.state!=='down')rayHit(ped.mesh.position.x,ped.mesh.position.y+1.1,ped.mesh.position.z,0.72,'ped',ped);
   });
   cars.forEach(function(c){
     rayHit(c.x,groundHeight(c.x,c.z)+c.dims.height*0.5,c.z,Math.max(1.1,c.dims.len*0.34),'car',c);
@@ -349,7 +349,7 @@ function sideShoot(){
     P.crimeCd=0;addWanted(2,'Você atirou num pedestre!');
   }else if(bestKind==='car'){
     var side=carSideFrom(best,P.x,P.z);
-    applyCarDamage(best,side,w.dmg*0.55,P.x,P.z);
+    applyCarDamage(best,side,w.dmg*0.55,P.x,P.z,'bullet'); /* tiro trinca/quebra o vidro (ITEM 01) */
     spawnPuff(endX,endY,endZ,{color:0xffd98a,size:0.5,vy:1.2,life:0.35,opacity:0.9,additive:true,grow:1.8});
     if(best.mode==='police'){P.crimeCd=0;addWanted(2,'Você atirou numa viatura!');}
     else if(best.owner!=='player'&&Math.random()<0.5){P.crimeCd=0;addWanted(1,'Tiros em Neon Bay!');}

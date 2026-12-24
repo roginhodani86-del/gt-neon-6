@@ -1,5 +1,5 @@
 /* ============================================================
-   GT NEON 6 — Cidade Neon · módulo 04 de 18
+   GT NEON 6 — Cidade Neon · módulo 04 de 19
    Prédios e props
    ------------------------------------------------------------
    Prédios, casas, praça, palmeiras, postes, semáforos e pontos de referência.
@@ -48,7 +48,7 @@ pastel.forEach(function(p){
   for(var st=0;st<3;st++){
     var t=facadeTextures(p[0],p[1],st);
     var m=new THREE.MeshStandardMaterial({map:t.map,bumpMap:t.map,bumpScale:0.22,emissive:0xffd9ae,emissiveMap:t.emis,emissiveIntensity:0.42,roughness:.62,metalness:.08,envMapIntensity:.75});
-    m.userData.baseColor=p[0];
+    m.userData.baseColor=p[0];m.userData.parallaxKind='wall';
     facadeMats.push(m);
   }
 });
@@ -59,6 +59,11 @@ var roofTex=canvasTex(256,256,function(g){
 });
 roofTex.repeat.set(3,3);
 var matRoof=new THREE.MeshStandardMaterial({map:roofTex,bumpMap:roofTex,bumpScale:0.12,color:0xb8b0c8,roughness:.97});
+matRoof.userData.parallaxKind='roof';
+var matHipRoof=new THREE.MeshStandardMaterial({map:roofTex,bumpMap:roofTex,bumpScale:0.22,roughness:.88,flatShading:true});
+matHipRoof.userData.parallaxKind='roof';
+var matRockShore=new THREE.MeshStandardMaterial({map:stoneTex,bumpMap:stoneTex,bumpScale:0.38,roughness:.92,flatShading:true,envMapIntensity:.4});
+matRockShore.userData.parallaxKind='stone';
 var signDefs=[['HOTEL','#ff2e88',1],['NEON','#22d3ee',1],['BAR','#ffd23e',0],['CLUBE','#b04dff',0],['PRAIA','#2effc4',1],['LOJA','#ff7a3e',0],['CINEMA','#ff2e88',0],['CAFÉ','#ffb03a',0],['GARAGEM','#22d3ee',0],['MIRAGE','#ff5aa5',1],['PALMS','#2effc4',0],['DANCE','#ffd23e',1]];
 var signMats=signDefs.map(function(s){
   var m=new THREE.MeshBasicMaterial({map:neonSignTexture(s[0],s[1],s[2])});
@@ -269,14 +274,14 @@ for(var bi=0;bi<AVENUES.length-1;bi++){
     var mat=new THREE.MeshBasicMaterial({map:blobTex,transparent:true,opacity:0.52,depthWrite:false,
       polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
     blobMats.push({mat:mat,base:0.52});
-    mat.opacity=0.52*(quality().shadow>0?0.5:1);
+    mat.opacity=Math.min(0.92,0.52*contactShadowFactor());
     var inst=new THREE.InstancedMesh(geo,mat,aoData.length);
     var dummy=new THREE.Object3D();
     aoData.forEach(function(d,i){
       dummy.position.set(d.x,d.y,d.z);dummy.rotation.set(0,0,0);dummy.scale.set(d.w,1,d.d);
       dummy.updateMatrix();inst.setMatrixAt(i,dummy.matrix);
     });
-    inst.instanceMatrix.needsUpdate=true;inst.renderOrder=1;worldGroup.add(inst);
+    inst.instanceMatrix.needsUpdate=true;inst.renderOrder=2;worldGroup.add(inst);
   })();
   /* filetes neon das torres, instanciados com cor >1 pro bloom */
   (function(){
@@ -334,7 +339,7 @@ for(var bi=0;bi<AVENUES.length-1;bi++){
   /* telhados inclinados das casas baixas (pirâmide achatada, cor variada) */
   var hipGeo=new THREE.ConeGeometry(0.74,1,4);hipGeo.translate(0,0.5,0);hipGeo.rotateY(Math.PI/4);
   instParts(hipRoofData,[
-    {geo:hipGeo,mat:new THREE.MeshStandardMaterial({roughness:.85,flatShading:true})}
+    {geo:hipGeo,mat:matHipRoof}
   ]);
 })();
 /* praça da fonte no centro (alvo da missão 1) */
@@ -366,6 +371,7 @@ var fountainSpray=(function(){
 
 /* ================= palms & props ================= */
 var matTrunk=new THREE.MeshStandardMaterial({map:trunkTex,bumpMap:trunkTex,bumpScale:0.65,roughness:1});
+matTrunk.userData.parallaxKind='trunk';
 var matFrond=windify(new THREE.MeshStandardMaterial({map:frondTex,alphaTest:0.34,roughness:.85,emissive:0x0a3d22,emissiveIntensity:.24,envMapIntensity:.4,side:THREE.DoubleSide}),0.22,-2.8,2.8,'frond');
 var matFrond2=new THREE.MeshStandardMaterial({color:0x35d07a,roughness:.9,emissive:0x0a3d22,emissiveIntensity:.5,side:THREE.DoubleSide});
 /* folha de palmeira: dobra em V, afila pra ponta e cai em arco */
@@ -380,6 +386,10 @@ var frondGeo=new THREE.PlaneGeometry(2.0,5.6,2,6);
 var palmData=[];
 function palm(x,z,s){if(Math.abs(x-MANSION.x)<MANSION.hw+2&&Math.abs(z-MANSION.z)<MANSION.hd+3)return;palmData.push({x:x,z:z,y:groundHeight(x,z),s:s||1,rot:rand(0,6.28),lean:rand(-0.09,0.09)});colliders.push({x:x,z:z,hw:0.34,hd:0.34});}
 function buildPalms(){
+  palmData.forEach(function(p){
+    registerTreeCrown(p.x+Math.cos(p.rot)*0.58*p.s,(p.y||0)+6.42*p.s,
+      p.z-Math.sin(p.rot)*0.58*p.s,2.4*p.s,'palm');
+  });
   var n=palmData.length,dummy=new THREE.Object3D(),m4=new THREE.Matrix4(),local=new THREE.Matrix4();
   var trunkGeo=new THREE.CylinderGeometry(0.16,0.31,6.4,8,6);trunkGeo.translate(0,3.2,0);
   (function(){var tp=trunkGeo.attributes.position;
@@ -393,8 +403,8 @@ function buildPalms(){
   var palmBlobMat=new THREE.MeshBasicMaterial({map:blobTex,transparent:true,opacity:0.44,depthWrite:false,
     polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
   blobMats.push({mat:palmBlobMat,base:0.44});
-  palmBlobMat.opacity=0.44*(quality().shadow>0?0.5:1);
-  var palmBlobs=new THREE.InstancedMesh(palmBlobGeo,palmBlobMat,n);palmBlobs.renderOrder=1;
+  palmBlobMat.opacity=Math.min(0.92,0.44*contactShadowFactor());
+  var palmBlobs=new THREE.InstancedMesh(palmBlobGeo,palmBlobMat,n);palmBlobs.renderOrder=2;
   var nuts=new THREE.InstancedMesh(new THREE.SphereGeometry(0.24,8,6),new THREE.MeshStandardMaterial({color:0x6e4a26,roughness:.9}),n*2);
   var crownGeo=paintLeafGeo(lobeGeo(0,0,0,0.46,0.8,3),-0.4,0.45);
   var crowns=new THREE.InstancedMesh(crownGeo,matBush,n);
@@ -562,7 +572,7 @@ for(var u=0;u<16;u+=(PERF.weak?2:1)){
   function landOK(x,z){
     return !isWater(x,z)&&distHighways(x,z)>5&&!onGridRoad(x,z);
   }
-  function instData(data,parts){
+  function instData(data,parts,density){
     if(!data.length)return;
     var dummy=new THREE.Object3D(),local=new THREE.Object3D(),m4=new THREE.Matrix4(),col=new THREE.Color();
     parts.forEach(function(part){
@@ -580,9 +590,11 @@ for(var u=0;u<16;u+=(PERF.weak?2:1)){
       inst.instanceMatrix.needsUpdate=true;
       if(inst.instanceColor)inst.instanceColor.needsUpdate=true;
       inst.castShadow=part.shadow!==false;inst.receiveShadow=true;worldGroup.add(inst);
+      if(density)mobileDensityRegister(inst); /* degrau do celular recorta a densidade */
     });
   }
   var benchData=[],shadeData=[],bushData=[],rockData=[],reedData=[],flowerData=[];
+  var densityColliders=[]; /* colisor de pedra/pinheiro cortado pelo degrau nao barra */
   function lawnPatch(cx,cz,w,d,rot){
     var tex=lawnTex.clone();tex.needsUpdate=true;
     tex.repeat.set(Math.max(1,Math.round(w/9)),Math.max(1,Math.round(d/9)));
@@ -757,7 +769,8 @@ for(var u=0;u<16;u+=(PERF.weak?2:1)){
       var rockS=rand(0.35,1.5);
       rockData.push({x:x,y:h+0.05,z:z,rot:rand(0,6.28),s:rockS,
         col:pick([0x8a8578,0x767a72,0x9a8a76,0x6e7268])});
-      if(rockS>0.65)colliders.push({x:x,z:z,hw:rockS*0.62,hd:rockS*0.62}); /* pedra grande barra */
+      if(rockS>0.65){var rc0={x:x,z:z,hw:rockS*0.62,hd:rockS*0.62};colliders.push(rc0);
+        densityColliders.push({c:rc0,idx:rockData.length-1,kind:'rock'});} /* pedra grande barra */
     }
     else if(roll<0.72&&bushData.length<wantBush+shadeData.length)
       bushData.push({x:x,y:h,z:z,rot:rand(0,6.28),s:rand(0.65,1.6),
@@ -780,7 +793,8 @@ for(var u=0;u<16;u+=(PERF.weak?2:1)){
     if(noise2(px2*0.02+5,pz2*0.02+8)<0.44)continue; /* mata em manchas, com clareiras */
     pineData.push({x:px2,y:ph-0.15,z:pz2,rot:rand(0,6.28),s:rand(0.8,1.6),
       col:pick([0xc4e8c0,0xd8f2c8,0xb8e0c4,0xe4f5d0])});
-    colliders.push({x:px2,z:pz2,hw:0.4,hd:0.4}); /* tronco do pinheiro é sólido */
+    var pc0={x:px2,z:pz2,hw:0.4,hd:0.4};colliders.push(pc0);
+    densityColliders.push({c:pc0,idx:pineData.length-1,kind:'pine'}); /* tronco do pinheiro é sólido */
   }
   tries=0;
   var wantNeon=Math.floor(110*DETAIL);
@@ -825,34 +839,41 @@ for(var u=0;u<16;u+=(PERF.weak?2:1)){
       colliders.push({x:sx,z:-196,hw:0.55,hd:0.55});
     });
   })();
+  densityColliders.forEach(function(dc){
+    var full=dc.kind==='pine'?pineData.length:rockData.length;
+    if(full)dc.c.densityFrac=(dc.idx+1)/full;
+  });
   /* ---- instâncias de tudo ---- */
   var blobInstMat=new THREE.MeshBasicMaterial({map:blobTex,transparent:true,opacity:0.42,depthWrite:false,
     polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
   blobMats.push({mat:blobInstMat,base:0.42});
-  blobInstMat.opacity=0.42*(quality().shadow>0?0.5:1);
+  blobInstMat.opacity=Math.min(0.92,0.42*contactShadowFactor());
   var blobPartGeo=new THREE.PlaneGeometry(1,1);blobPartGeo.rotateX(-Math.PI/2);
-  function blobPart(size){return{geo:blobPartGeo,mat:blobInstMat,oy:0.06,sx:size,sz:size,shadow:false,noColor:true,ro:1};}
+  function blobPart(size){return{geo:blobPartGeo,mat:blobInstMat,oy:0.06,sx:size,sz:size,shadow:false,noColor:true,ro:2};}
   instData(benchData,[
     {geo:new THREE.BoxGeometry(2.25,0.15,0.64),mat:new THREE.MeshStandardMaterial({color:0xa87a52,roughness:.9}),oy:0.56},
     {geo:new THREE.BoxGeometry(2.25,0.58,0.1),mat:new THREE.MeshStandardMaterial({color:0x9a6e48,roughness:.9}),oy:0.98,oz:-0.31,rx:-0.16},
     {geo:new THREE.BoxGeometry(0.13,0.56,0.58),mat:new THREE.MeshStandardMaterial({color:0x2c3044,roughness:.5,metalness:.6}),ox:-0.96,oy:0.28,shadow:false},
     {geo:new THREE.BoxGeometry(0.13,0.56,0.58),mat:new THREE.MeshStandardMaterial({color:0x2c3044,roughness:.5,metalness:.6}),ox:0.96,oy:0.28,shadow:false}
   ]);
-  shadeData.forEach(function(d){d.sy=rand(0.9,1.28);});
+  shadeData.forEach(function(d,i){
+    d.sy=rand(0.9,1.28);
+    registerTreeCrown(d.x,d.y+5.1*d.s*d.sy,d.z,2.5*d.s,i%3===1?'flower':'shade');
+  });
   instData(shadeData,[blobPart(6.8),{geo:trunkBranchGeo(),mat:matBark,noColor:true}]);
   [0,1,2].forEach(function(v){
     var mine=shadeData.filter(function(d,i){return i%3===v;});
     instData(mine,[{geo:canopyGeo(v),mat:v===1?matCanopyFlower:matCanopy}]);
   });
   instData(bushData.filter(function(d,i){return i%3!==0;}),
-    [blobPart(2.3),{geo:bushGeo(0),mat:matBush}]);
+    [blobPart(2.3),{geo:bushGeo(0),mat:matBush}],true);
   instData(bushData.filter(function(d,i){return i%3===0;}),
-    [blobPart(2.3),{geo:bushGeo(1),mat:matBushFlower}]);
+    [blobPart(2.3),{geo:bushGeo(1),mat:matBushFlower}],true);
   instData(rockData,[
     blobPart(2.3),
-    {geo:new THREE.DodecahedronGeometry(0.8,0),mat:new THREE.MeshStandardMaterial({roughness:.92,flatShading:true,envMapIntensity:.4}),oy:0.22,sy:0.68},
-    {geo:new THREE.DodecahedronGeometry(0.42,0),mat:new THREE.MeshStandardMaterial({roughness:.92,flatShading:true,envMapIntensity:.4}),ox:0.72,oy:0.1,oz:0.3,sy:0.6}
-  ]);
+    {geo:new THREE.DodecahedronGeometry(0.8,0),mat:matRockShore,oy:0.22,sy:0.68},
+    {geo:new THREE.DodecahedronGeometry(0.42,0),mat:matRockShore,ox:0.72,oy:0.1,oz:0.3,sy:0.6}
+  ],true);
   var reedParts=[];
   for(var rd=0;rd<5;rd++){ /* junco em leque, nao cone unico */
     var rc=new THREE.ConeGeometry(0.13,2.3,5);rc.translate(0,1.15,0);
@@ -862,21 +883,24 @@ for(var u=0;u<16;u+=(PERF.weak?2:1)){
   var reedGeo=THREE.BufferGeometryUtils.mergeGeometries(reedParts,false);
   instData(reedData,[
     {geo:reedGeo,mat:new THREE.MeshStandardMaterial({roughness:1,flatShading:true}),shadow:false}
-  ]);
+  ],true);
   var stemGeo=new THREE.ConeGeometry(0.035,0.44,5);stemGeo.translate(0,0.22,0);
   instData(flowerData,[
     {geo:stemGeo,mat:new THREE.MeshStandardMaterial({color:0x2e8a4c,roughness:1}),shadow:false,noColor:true},
     {geo:new THREE.SphereGeometry(0.115,8,6),mat:new THREE.MeshStandardMaterial({roughness:.7,emissive:0x222222}),oy:0.47,sy:0.78,shadow:false}
-  ]);
-  pineData.forEach(function(d){d.sy=rand(0.85,1.35);});
-  instData(pineData,[blobPart(4.6),{geo:pineTrunkGeo(),mat:matBark,shadow:false,noColor:true}]);
+  ],true);
+  pineData.forEach(function(d){
+    d.sy=rand(0.85,1.35);
+    registerTreeCrown(d.x,d.y+4.9*d.s*d.sy,d.z,1.9*d.s,'pine');
+  });
+  instData(pineData,[blobPart(4.6),{geo:pineTrunkGeo(),mat:matBark,shadow:false,noColor:true}],true);
   [0,1].forEach(function(v){
     instData(pineData.filter(function(d,i){return i%2===v;}),
-      [{geo:pineGeo(v),mat:matPine,shadow:false}]);
+      [{geo:pineGeo(v),mat:matPine,shadow:false}],true);
   });
   instData(neonData,[
     {geo:new THREE.SphereGeometry(0.45,8,6),mat:new THREE.MeshBasicMaterial({color:0xffffff}),shadow:false}
-  ]);
+  ],true);
 })();
 buildPalms();buildLamps();
 /* semáforos nos cruzamentos principais, ciclando de verdade */
@@ -940,16 +964,22 @@ function landmark(x,z,label,color){
     colliders.push({x:x+p[0],z:z+p[1],hw:0.3,hd:0.3});
   });
   for(var i=0;i<3;i++){
-    var pumpMesh=box(0.9,1.5,0.7,new THREE.MeshStandardMaterial({color:0xf2f2f2,roughness:.5}),0.5+i*3.4,0.85,2,g);
+    /* grupo próprio: ao explodir some a bomba inteira (corpo, faixa, visor
+       e mangueira) — antes só o corpo sumia e o resto flutuava no ar */
+    var pg=new THREE.Group();pg.position.set(0.5+i*3.4,0,2);g.add(pg);
+    box(0.9,1.5,0.7,new THREE.MeshStandardMaterial({color:0xf2f2f2,roughness:.5}),0,0.85,0,pg);
     /* detalhe da bomba: faixa vermelha, visor e mangueira — lê como bomba de verdade */
-    box(0.94,0.34,0.74,new THREE.MeshStandardMaterial({color:color,roughness:.45,emissive:color,emissiveIntensity:.25}),0.5+i*3.4,1.42,2,g).castShadow=false;
-    box(0.58,0.42,0.06,new THREE.MeshBasicMaterial({color:0xbfeaff}),0.5+i*3.4,1.02,2.38,g).castShadow=false;
-    box(0.5,0.3,0.06,new THREE.MeshStandardMaterial({color:0x22222c,roughness:.6}),0.5+i*3.4,0.55,2.38,g).castShadow=false;
+    box(0.94,0.34,0.74,new THREE.MeshStandardMaterial({color:color,roughness:.45,emissive:color,emissiveIntensity:.25}),0,1.42,0,pg).castShadow=false;
+    box(0.58,0.42,0.06,new THREE.MeshBasicMaterial({color:0xbfeaff}),0,1.02,0.38,pg).castShadow=false;
+    box(0.5,0.3,0.06,new THREE.MeshStandardMaterial({color:0x22222c,roughness:.6}),0,0.55,0.38,pg).castShadow=false;
     var hose=new THREE.Mesh(new THREE.TorusGeometry(0.34,0.045,6,14,Math.PI*1.25),
       new THREE.MeshStandardMaterial({color:0x1c1c24,roughness:.85}));
-    hose.position.set(0.5+i*3.4+0.5,0.95,2);hose.rotation.z=-0.6;g.add(hose);
-    colliders.push({x:x+0.5+i*3.4,z:z+2,hw:0.55,hd:0.45});
-    FUEL_PUMPS.push({x:x+0.5+i*3.4,z:z+2,y:g.position.y,hp:60,alive:true,respawn:0,mesh:pumpMesh,group:g});
+    hose.position.set(0.5,0.95,0);hose.rotation.z=-0.6;pg.add(hose);
+    var pumpObj={x:x+0.5+i*3.4,z:z+2,y:g.position.y,hp:60,alive:true,respawn:0,mesh:pg,group:g};
+    /* colisor amarrado à bomba: explodiu, o colisor desliga junto
+       (sem parede invisível no lugar do destroço) */
+    colliders.push({x:pumpObj.x,z:pumpObj.z,hw:0.55,hd:0.45,pump:pumpObj});
+    FUEL_PUMPS.push(pumpObj);
   }
   var sign=new THREE.Mesh(new THREE.PlaneGeometry(11,2.7),new THREE.MeshBasicMaterial({map:neonSignTexture(label,color===0xff2e88?'#ff2e88':'#22d3ee',false)}));
   sign.position.set(3,7.4,2);g.add(sign);
