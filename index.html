@@ -94,7 +94,7 @@
           <div class="when"><span id="escDay">DIA 1</span> <span id="escClock">19:42</span></div>
           <div class="cash" id="escMoney">$250</div>
         </div>
-        <picture><source media="(pointer:coarse)" srcset="assets/menu-chars-mobile.webp"><img id="escAvatar" src="assets/menu-chars.webp" alt="Personagem atual" loading="lazy" decoding="async"></picture>
+        <picture><source media="(pointer:coarse), (pointer:none), (hover:none)" srcset="assets/menu-chars-mobile.webp"><img id="escAvatar" src="assets/menu-chars.webp" alt="Personagem atual" loading="lazy" decoding="async"></picture>
       </div>
     </div>
     <nav class="escTabs" aria-label="Abas do menu de pausa">
@@ -116,6 +116,7 @@
             <div class="statRow"><span>Carro da Lúcia</span><span class="val">ponto rosa</span></div>
             <div class="statRow"><span>Supercarro das 17h05</span><span class="val">ponto dourado</span></div>
             <div class="statRow"><span>Sócio</span><span class="val">ponto verde-água</span></div>
+            <div class="statRow"><span>Norte (rodovia)</span><span class="val">Parque do Passeio • Vila Seca • Condomínio Vista Alta • Porto Alto</span></div>
           </div>
         </div>
       </section>
@@ -141,6 +142,7 @@
             <button class="escCat" data-cat="tela">Tela</button>
             <button class="escCat active" data-cat="graficos">Gráficos</button>
             <button class="escCat" data-cat="avancados">Gráficos Avançados</button>
+            <button class="escCat" data-cat="experimentais">⚠️ Experimentais</button>
             <button class="escCat" data-cat="salvar">Salvar</button>
           </div>
           <div class="escOptions">
@@ -172,6 +174,7 @@
             </div>
             <div class="escCatPanel" data-catpanel="tela">
               <button class="escBtn" id="escFull"><span>Tela cheia + horizontal</span><span class="val">…</span></button>
+              <button class="escBtn escResBtn"><span>Resolução da tela</span><span class="val">…</span></button>
               <div class="escRow"><span>Tipo de tela</span><span class="val" id="escScreenType">…</span></div>
               <div class="escRow"><span>Resolução</span><span class="val escResVal">…</span></div>
               <div class="escRow"><span>Proporção</span><span class="val" id="escAspect">…</span></div>
@@ -179,15 +182,49 @@
             <div class="escCatPanel active" data-catpanel="graficos">
               <div class="escRow"><span>Qualidade: <b id="escQVal">…</b></span><span class="escQBar"><i id="escQFill"></i></span></div>
               <button class="escBtn" id="escGfx"><span>Gráficos</span><span class="val">…</span></button>
+              <button class="escBtn" id="escMobileQuality"><span>📱 Qualidade no celular (automático = FPS estável + visual bom)</span><span class="val">…</span></button>
+              <button class="escBtn" id="escFpsTarget"><span>🎯 Meta de FPS no celular</span><span class="val">…</span></button>
+              <div class="escRow"><span id="mqRecEsc">…</span></div>
               <button class="escBtn" id="escBlur"><span>Blur / brilho neon (bloom)</span><span class="val">…</span></button>
+              <button class="escBtn escResBtn"><span>Resolução da tela</span><span class="val">…</span></button>
+              <button class="escBtn" id="escTexture"><span>Texturas (normal / alta / 4K)</span><span class="val">…</span></button>
               <div class="escRow"><span>Resolução</span><span class="val escResVal">…</span></div>
+              <div class="escRow"><span>Memória das texturas</span><span class="val" id="escTextureInfo">…</span></div>
               <div class="escRow"><span>Detector de hardware</span><span class="val" id="escHwVal">…</span></div>
             </div>
             <div class="escCatPanel" data-catpanel="avancados">
               <button class="escBtn" id="escHdr"><span>HDR — exposição automática</span><span class="val">…</span></button>
               <button class="escBtn" id="escLod"><span>LOD — detalhe por distância</span><span class="val">…</span></button>
               <button class="escBtn" id="escVehOpt"><span>Todos os carros detalhados (interior)</span><span class="val">…</span></button>
+              <button class="escBtn" id="escAo"><span>Oclusão ambiental (SSAO)</span><span class="val">…</span></button>
+              <button class="escBtn" id="escParallax"><span>Parallax (parede, calçada, asfalto, telhado, pedra, tronco)</span><span class="val">…</span></button>
+              <button class="escBtn" id="escWeather"><span>Ciclo de clima (limpo → tempestade → abrindo)</span><span class="val">…</span></button>
+              <button class="escBtn" id="escRain"><span>Chuva (episódios, trovão, poças)</span><span class="val">…</span></button>
+              <button class="escBtn" id="escFog"><span>Neblina volumétrica (lago/praia/ruas)</span><span class="val">…</span></button>
+              <button class="escBtn" id="escWet"><span>Reflexo do asfalto molhado</span><span class="val">…</span></button>
+              <div class="escRow"><span>Sombra de canto/beco</span><span class="val">no celular fraco vale o AO de contato, sem pesar</span></div>
               <div class="escRow"><span>Interior igual ao seu carro</span><span class="val">no celular fraco a otimização liga sozinha</span></div>
+            </div>
+            <div class="escCatPanel" data-catpanel="experimentais">
+              <div class="escRow"><span>⚠️ EXPERIMENTAIS — igual aos do Minecraft: cada coisa pesada fica DESATIVADA (ou no automático seguro) até você ativar. Ativar pode pesar, derrubar o FPS ou travar o navegador. Ligue uma de cada vez.</span></div>
+              <div id="expConfirm" class="expConfirm" hidden>
+                <p id="expConfirmText">Ativar?</p>
+                <div class="expConfirmBtns">
+                  <button class="escBtn" id="expConfirmYes"><span>⚠️ Ativar mesmo assim</span><span class="val">pode pesar</span></button>
+                  <button class="escBtn" id="expConfirmNo"><span>Cancelar</span><span class="val">fica seguro</span></button>
+                </div>
+              </div>
+              <div class="expItem"><div class="expInfo"><b>📱 Qualidade no celular</b><span>Automático recomendado = FPS estável + visual intermediário bom (estuda o aparelho e guarda o perfil). Leve/Mediano/Alta forçam; Ultra opcional pode travar — por sua conta e risco.</span><em id="expMobileQualityInfo">…</em><em id="mqRecExp">…</em></div><button class="escBtn expToggle" id="expMobileQuality"><span class="val">…</span></button></div>
+              <div class="expItem"><div class="expInfo"><b>🎯 Meta de FPS no celular</b><span>Recomendado, 30, 60 ou livre: o automático ajusta a qualidade pra entregar a meta com estabilidade, sem oscilar. Meta impossível no aparelho avisa e mostra o viável.</span><em>PESO: AJUSTA O DEGRAU</em></div><button class="escBtn expToggle" id="expFpsTarget"><span class="val">…</span></button></div>
+              <div class="expItem"><div class="expInfo"><b>Texturas 4K</b><span>Redesenha as texturas principais em até 4096px. Na GTX 970 (4 GB) pode estourar a VRAM.</span><em>PESO: PESADO · VRAM alta</em></div><button class="escBtn expToggle" id="expTexture"><span class="val">ATIVAR</span></button></div>
+              <div class="expItem"><div class="expInfo"><b>Parallax em tudo</b><span>Parede, calçada, asfalto e tronco ganham profundidade real ao olhar de lado (12 passos por pixel).</span><em>PESO: PESADO · FPS</em></div><button class="escBtn expToggle" id="expParallax"><span class="val">ATIVAR</span></button></div>
+              <div class="expItem"><div class="expInfo"><b>Reflexo do asfalto molhado</b><span>Neon, farol e sirene espelhados em faixa na rua molhada. A cena é desenhada duas vezes; no aparelho fraco o detector segura no seguro mesmo ativado.</span><em>PESO: PESADO · FPS</em></div><button class="escBtn expToggle" id="expWet"><span class="val">ATIVAR</span></button></div>
+              <div class="expItem"><div class="expInfo"><b>Neblina volumétrica densa</b><span>Bancos de névoa densos no lago, na praia e nas ruas, com halo nos postes, o tempo todo.</span><em>PESO: MÉDIO · FPS</em></div><button class="escBtn expToggle" id="expFog"><span class="val">ATIVAR</span></button></div>
+              <div class="expItem"><div class="expInfo"><b>Chuva e respingos no máximo</b><span>Pingo e anel de respingo no talo durante a chuva.</span><em>PESO: MÉDIO · CPU/FPS</em></div><button class="escBtn expToggle" id="expRainFx"><span class="val">ATIVAR</span></button></div>
+              <div class="expItem"><div class="expInfo"><b>Grama que dobra</b><span>Gramado abre e achata com player, sócio, pedestres e carros, com rastro — alcance e pisantes no máximo.</span><em>PESO: MÉDIO · CPU/GPU</em></div><button class="escBtn expToggle" id="expGrass"><span class="val">ATIVAR</span></button></div>
+              <div class="expItem"><div class="expInfo"><b>Folhas caindo</b><span>Muito mais folha soltando das copas e derivando no vento perto de você.</span><em>PESO: LEVE · CPU</em></div><button class="escBtn expToggle" id="expLeaves"><span class="val">ATIVAR</span></button></div>
+              <div class="expItem"><div class="expInfo"><b>Vida urbana no máximo</b><span>Muito mais pombo, rolinha, gato e cachorro vivos ao mesmo tempo (itens 11–12). No automático o detector já coloca a quantidade certa pro aparelho.</span><em>PESO: MÉDIO · CPU</em></div><button class="escBtn expToggle" id="expUrban"><span class="val">ATIVAR</span></button></div>
+              <div class="escRow"><span>Peso da lista</span><span class="val">experimental = ativar aqui · médio = automático · leve = sempre ligado</span></div>
             </div>
             <div class="escCatPanel" data-catpanel="salvar">
               <button class="escBtn" id="escSave"><span>Salvar agora</span><span class="val">neste aparelho</span></button>
@@ -260,13 +297,13 @@
     <div class="bigTitle">GT NEON <span class="six">6</span></div>
     <div class="bigSub">C I D A D E &nbsp; N E O N</div>
   </div>
-  <div class="skipHint">toque para pular • som no primeiro toque</div>
+  <div class="skipHint">toque para pular pro menu • som no primeiro toque</div>
 </div>
 
 <div id="start">
-  <div class="artBg"><picture><source media="(pointer:coarse)" srcset="assets/menu-bg-mobile.webp"><img src="assets/menu-bg.webp" alt="" decoding="async"></picture></div>
+  <div class="artBg"><picture><source media="(pointer:coarse), (pointer:none), (hover:none)" srcset="assets/menu-bg-mobile.webp"><img src="assets/menu-bg.webp" alt="" decoding="async"></picture></div>
   <div class="artShade"></div>
-  <div class="heroCutout anim"><picture><source media="(pointer:coarse)" srcset="assets/menu-duo-mobile.webp"><img src="assets/menu-duo-cutout.webp" alt="Lúcia e Jason, protagonistas de GT NEON 6" decoding="async"></picture></div>
+  <div class="heroCutout anim"><picture><source media="(pointer:coarse), (pointer:none), (hover:none)" srcset="assets/menu-duo-mobile.webp"><img src="assets/menu-duo-cutout.webp" alt="Lúcia e Jason, protagonistas de GT NEON 6" decoding="async"></picture></div>
   <main class="card anim">
     <div class="logo">GT NEON <span class="six">6</span></div>
     <div class="logoSub">C I D A D E &nbsp; N E O N</div>
@@ -276,15 +313,25 @@
       <button class="menuBtn" id="newBtn" data-desc="Apaga o progresso salvo e recomeça a história do zero, com a cutscene de abertura.">NOVO JOGO</button>
       <button class="menuBtn" id="howBtn" data-desc="Controles do celular e do PC: dirigir, correr, trocar de personagem, câmera e rádio.">COMO JOGAR</button>
       <button class="menuBtn" id="featBtn" data-desc="Tudo que já tem em Neon Bay: missões, mansão, garagem, polícia, grama 3D e sons de cada terreno.">O QUE TEM NO JOGO</button>
-      <button class="menuBtn" id="lodBtn" data-desc="Detalhe por distância: perto tudo completo, longe simplifica. No celular fraco liga sozinho, junto com resolução pixelada, textura menor e menos grama/props.">LOD — DETALHE POR DISTÂNCIA: …</button>
+      <button class="menuBtn" id="lodBtn" data-desc="Detalhe por distância: perto tudo completo, longe simplifica. No celular o automático mediano liga sozinho: perto detalhado, longe simplificado.">LOD — DETALHE POR DISTÂNCIA: …</button>
       <button class="menuBtn" id="hdrBtn" data-desc="HDR com exposição automática que reconhece a cena: pôr do sol, letreiro de neon, fachada de janela acesa e lanterna na cara fecham a exposição pra não estourar o branco; sombra e interior da mansão abrem pra enxergar o detalhe. Adaptação bem lenta e suave, igual ao olho — sem salto de brilho.">HDR — EXPOSIÇÃO AUTOMÁTICA: …</button>
       <button class="menuBtn" id="photoBtn" data-desc="Foto em qualidade máxima: força o modo ULTRA (bloom, reflexo, sombra e grama no talo) numa cena no gramado da mansão, sem HUD, pra baixar o PNG. Pode pesar em aparelho fraco — é só pra foto, não mexe no seu progresso.">📸 MODO FOTO — ULTRA MÁXIMO</button>
     </nav>
+    <div id="mqBox" aria-label="Qualidade e meta de FPS no celular">
+      <div class="mqRow"><span class="mqLabel">📱 CELULAR</span>
+        <button class="mqChip" data-mq="auto" aria-pressed="true">AUTOMÁTICO</button><button class="mqChip" data-mq="leve" aria-pressed="false">LEVE</button><button class="mqChip" data-mq="mediano" aria-pressed="false">MEDIANO</button><button class="mqChip" data-mq="alta" aria-pressed="false">ALTA</button><button class="mqChip mqUltra" data-mq="ultra" aria-pressed="false">ULTRA ⚠️</button>
+      </div>
+      <div class="mqRow"><span class="mqLabel">🎯 META FPS</span>
+        <button class="fpsChip" data-fps="auto" aria-pressed="true">RECOMENDADO</button><button class="fpsChip" data-fps="30" aria-pressed="false">30</button><button class="fpsChip" data-fps="60" aria-pressed="false">60</button><button class="fpsChip" data-fps="free" aria-pressed="false">LIVRE</button>
+      </div>
+      <div id="mqRec" aria-live="polite"></div>
+      <div id="mqWarn"></div>
+    </div>
     <div id="menuDesc" aria-live="polite"></div>
     <div id="saveNote"></div>
     <div id="menuTip" aria-live="polite"><span class="tipTag">DICA</span><span id="menuTipTxt">O supercarro raro só aparece às 17h05. Fica de olho no relógio, sócio.</span></div>
-<div class="panel" id="howPanel"><b>Novidades:</b> ciclo dia/tarde/entardecer/noite em 10 minutos com sol e lua no céu • <b>Q</b> roda de armas (punho, pistola, fuzil, 12, granada) • <b>B</b> ordens pro sócio (seguir, despistar a polícia por 2 min, ficar parado, ir pra casa) • <b>X</b> cobertura • botão direito mira (<b>V</b> trava a mira) • soco em NPC, carro e no sócio • bater na bomba do posto explode em câmera lenta • carro amassa por lado e capota (Espaço desvira) • pegadas na areia • moto, food truck e guincho pra roubar, até em movimento.<br><b>Celular:</b> JOGAR entra direto, <b>em pé ou deitado</b> — nada bloqueia a vertical. Deitado ele tenta tela cheia; se o navegador ou a página do Muse barrar, o jogo se encaixa na área visível de verdade (menu e controles clicáveis, sem nada escondido embaixo das barras). <b>Celular fraco roda leve sozinho:</b> o detector baixa a resolução interna (imagem pixelada de propósito, HUD nítido), encolhe as texturas, corta grama/props/árvores, desliga sombra de mapa e bloom, aproxima o LOD e deixa carro de NPC simples — e se ainda engasgar, pixela mais um degrau pelo FPS. No PC nada disso muda. Joystick + botão ⛶ na tela, com o dinheiro da Lúcia no canto superior direito, a arma atual no superior esquerdo e a barrinha de vida subindo no inferior esquerdo quando ela toma dano (some depois de 4 segundos). Empurre o joystick até o fim para correr/turbo, toque duas vezes no joystick para entrar/sair do carro, toque na tela para pular (no carro: freio de mão), <b>arraste o dedo em qualquer lugar livre pra girar a câmera — também na vertical e dirigindo</b>, com o outro dedo no joystick.<br><b>PC:</b> WASD mover/dirigir • <b>E</b> entrar/sair do carro e falar • <b>F</b>/clique atirar ou bater • <b>Shift</b> correr/turbo • <b>Espaço</b> pular/freio de mão • <b>Tab</b> trocar Lúcia/Jason • <b>C</b> câmera • <b>R</b> rádio • <b>H</b> buzina • <b>G</b> garagem na oficina • <b>clique na tela</b> trava o mouse pra girar a câmera sem segurar • <b>ESC</b> menu de pausa (otimização de veículos, blur, gráficos, trava de mouse)</div>
-<div class="panel" id="featPanel">Cutscene de abertura com vozes e legendas em pt-BR • Capítulo 1 com 6 missões e recompensa final • <b>5 missões secundárias pra ganhar grana</b>: Emboscada no Posto ($1 milhão), Confronto Aéreo e o Gigante Hulk (Rota A $50 mil / Rota B poupar), Assalto e Resgate ($1 milhão), Calote na Ponte de Miami ($2 milhões) e Supercarro das 17h05 ($5 milhões) • <b>todos os carros detalhados</b>: interior com bancos, painel e volante em todo veículo, igual ao seu (dá pra voltar pra otimização no menu ESC) • trava de mouse no PC • mansão da Lúcia pra explorar por dentro • garagem pra comprar carros e cores com a grana das missões • progresso salvo neste aparelho • mundo aberto 3D na planta do diretor • polícia com táticas dos EUA até 6 estrelas • minimapa da planta • rádio no carro • detector de hardware que ajusta a qualidade com folga • <b>modo celular fraco automático:</b> resolução interna baixa pixelada com teto de pixels, texturas na metade, menos grama/props/árvores/pedestres, sem sombra de mapa nem bloom, LOD perto e carro de NPC simples (o seu detalha ao entrar), artes do menu menores e câmera girando no dedo também na vertical — tudo só no celular, PC intacto • LOD (perto detalhe completo, longe simplifica) • pontes com pilares, guardas e iluminação • gramado vivo: faixas de corte na mansão, no calçadão e na praça, grama 3D densa balançando em rajada, árvores de copa de folhas com galhos e casca, palmeiras de folha dobrada e cerca-viva • cada terreno com seu som: asfalto, calçada, grama, areia, píer de madeira e água • margens com pedras e arbustos • calçadão da baía com bancos e cais • prédios com varandas, telhados e letreiros legíveis • <b>gráfico novo:</b> vegetação refeita (gramado verde de verdade, copas irregulares, pinheiros em camadas), pôr do sol refletindo em carro, vidro, asfalto e mar, neon com brilho de verdade, faróis acesos, sombra de contato em tudo e modelos refeitos — Lúcia, Jason, xerife, pedestres e carros com rosto, cabelo, roupa e detalhes • no aparelho forte entra bloom e reflexo completo; no fraco, o detector segura o FPS • <b>HDR:</b> buffer de luz em alta faixa com exposição automática — olhou pro sol/neon, fecha pra não estourar; entrou na sombra ou na mansão, abre pra ver o detalhe • <b>atualização grande:</b> ciclo de 10 minutos (dia/tarde/entardecer/noite) com sol e lua visíveis, postes e janelas acendendo à noite • ilusão de mapa gigante estilo San Andreas (neblina, skyline distante, placas de estrada, trânsito em curva na faixa certa obedecendo semáforo) • bombas de combustível que explodem e matam em câmera lenta • dano do carro por lado com capotagem, fumaça de escapamento e motor pegando fogo • pegadas na areia, natação com som real de água e espuma branca • Jason jogável e ordens pro sócio (despistar por 2 min, ficar parado, ir pra casa) • roda de armas com granada, cobertura e mira livre/travada • pedestres que fogem, chamam a polícia, brigam e se rendem • moto, food truck e guincho • soco em NPC, carro, bomba e no sócio — com a resposta dele na hora • suspensão de verdade: carro inclina com o terreno, mergulha na freada e as rodas apoiam exatas no chão (NPC com versão leve) • props derrubáveis com física: cones, caixas, barris que rolam, lixeiras, placas e guarda-sóis voam com carro, soco, tiro e explosão • terreno casado com o relevo: areia, grama e margem de rio sem faixa nem retângulo fora do lugar • <b>rodada do diretor:</b> soco animado de verdade (guarda, recuo, giro de tronco e extensão) • polícia mais fácil (menos viaturas, mais lentas, despiste rápido, táticas pesadas só nas estrelas altas) • passos dos NPCs com som real pela distância • carros passando com motor real em câmbio baixo, pan e Doppler • abertura corrigida: cada estrela sobe com seu whoosh • batida deforma a lataria do mesh, sem modelo trocado e sem destroçar de uma vez • todos os carros detalhados com interior igual ao seu • <b>limite do mapa:</b> encostou na linha vermelha ou na parede invisível, reset teleportando pra mansão (o carro vai junto) — o <b>N</b> no topo do minimapa marca o norte, mas ninguém chega lá • <b>entrar no carro otimizado:</b> a tela escurece e o jogo cai pra 320p durante a ação, saindo do preto já na qualidade do monitor • <b>falas fora de cutscene com voz:</b> batida de carro, soco nos protagonistas e respostas às ordens pro sócio, tudo com a mesma voz das cutscenes • tela de carregamento de ~10 segundos por design, com arte e dicas girando • <b>motor por RPM:</b> sintetizador que acompanha o giro do seu carro e dos NPCs, sem vam-vam bombeando ao segurar o acelerador — o motor real antigo virou fundo abafado e baixinho da cidade • <b>direção mais solta:</b> o volante vira bem mais e a curva responde na hora • <b>suspensão na curva:</b> a carroceria inclina com o peso (body roll), sem ficar durona • <b>pôster do diretor:</b> a foto dele emoldurada na parede da sala da mansão da Lúcia, do lado da TV</div>
+<div class="panel" id="howPanel"><b>Novidades:</b> ciclo dia/tarde/entardecer/noite em 10 minutos com sol e lua no céu • <b>Q</b> roda de armas (punho, pistola, fuzil, 12, granada) • <b>B</b> ordens pro sócio (seguir, despistar a polícia por 2 min, ficar parado, ir pra casa) • <b>X</b> cobertura • botão direito mira (<b>V</b> trava a mira) • soco em NPC, carro e no sócio • bater na bomba do posto explode em câmera lenta • carro amassa por lado e capota (Espaço desvira) • pegadas na areia • moto, food truck e guincho pra roubar, até em movimento.<br><b>Celular:</b> JOGAR entra direto, <b>em pé ou deitado</b> — nada bloqueia a vertical. Deitado ele tenta tela cheia; se o navegador ou a página do Muse barrar, o jogo se encaixa na área visível de verdade (menu e controles clicáveis, sem nada escondido embaixo das barras). <b>Celular:</b> padrão <b>Automático recomendado</b> — FPS estável + visual intermediário bom, mediano e legível (nada de pixelar tudo): resolução dinâmica moderada com piso de legibilidade, HUD/minimapa sempre nítidos, perto detalhado e longe simplificado, densidade seletiva, sombra de contato sempre e efeitos caros reduzidos. Nos primeiros segundos o jogo <b>estuda o aparelho</b>, guarda o perfil e já começa certo da próxima vez. No menu principal dá pra escolher qualidade (Leve/Mediano/Alta/Ultra opcional ⚠️) e <b>meta de FPS</b> (Recomendado/30/60/Livre), com a recomendação pro seu aparelho. No PC nada disso muda. Joystick + botão ⛶ na tela, com o dinheiro da Lúcia no canto superior direito, a arma atual no superior esquerdo e a barrinha de vida subindo no inferior esquerdo quando ela toma dano (some depois de 4 segundos). Empurre o joystick até o fim para correr/turbo, toque duas vezes no joystick para entrar/sair do carro, toque na tela para pular (no carro: freio de mão), <b>arraste o dedo em qualquer lugar livre pra girar a câmera — também na vertical e dirigindo</b>, com o outro dedo no joystick.<br><b>PC:</b> WASD mover/dirigir • <b>E</b> entrar/sair do carro e falar • <b>F</b>/clique atirar ou bater • <b>Shift</b> correr/turbo • <b>Espaço</b> pular/freio de mão • <b>Tab</b> trocar Lúcia/Jason • <b>C</b> câmera • <b>R</b> rádio • <b>H</b> buzina • <b>G</b> garagem na oficina • <b>clique na tela</b> trava o mouse pra girar a câmera sem segurar • <b>ESC</b> menu de pausa (otimização de veículos, blur, gráficos, trava de mouse)</div>
+<div class="panel" id="featPanel">Cutscene de abertura com vozes e legendas em pt-BR • Capítulo 1 com 6 missões e recompensa final • <b>5 missões secundárias pra ganhar grana</b>: Emboscada no Posto ($1 milhão), Confronto Aéreo e o Gigante Hulk (Rota A $50 mil / Rota B poupar), Assalto e Resgate ($1 milhão), Calote na Ponte de Miami ($2 milhões) e Supercarro das 17h05 ($5 milhões) • <b>todos os carros detalhados</b>: interior com bancos, painel e volante em todo veículo, igual ao seu (dá pra voltar pra otimização no menu ESC) • trava de mouse no PC • mansão da Lúcia pra explorar por dentro • garagem pra comprar carros e cores com a grana das missões • progresso salvo neste aparelho • mundo aberto 3D na planta do diretor • polícia com táticas dos EUA até 6 estrelas • minimapa da planta • rádio no carro • detector de hardware que ajusta a qualidade com folga • <b>qualidade no celular refeita:</b> Automático recomendado = FPS estável + visual bom, mediano legível sem pixelar tudo (resolução dinâmica moderada, HUD nítido, LOD por distância, densidade seletiva, sombra de contato sempre, efeito caro reduzido), estudo do aparelho nos primeiros segundos com perfil guardado, meta de FPS escolhível (Recomendado/30/60/Livre) e qualidade manual Leve/Mediano/Alta/Ultra opcional no menu principal e no ESC — tudo só no celular, PC intacto • <b>abertura em etapas:</b> menu antes dos sistemas pesados, mundo montado módulo a módulo com progresso real na barra (sem congelar), TV/aparelho fraco com o mesmo teto mediano legível sem pixelar, sons locais só depois do menu, aviso só se a barra ficar ~25s sem avançar (uma vez, sem repetir) e download de módulo pendurado tenta de novo sozinho • LOD (perto detalhe completo, longe simplifica) • pontes com pilares, guardas e iluminação • gramado vivo: faixas de corte na mansão, no calçadão e na praça, grama 3D densa balançando em rajada, árvores de copa de folhas com galhos e casca, palmeiras de folha dobrada e cerca-viva • cada terreno com seu som: asfalto, calçada, grama, areia, píer de madeira e água • margens com pedras e arbustos • calçadão da baía com bancos e cais • prédios com varandas, telhados e letreiros legíveis • <b>gráfico novo:</b> vegetação refeita (gramado verde de verdade, copas irregulares, pinheiros em camadas), pôr do sol refletindo em carro, vidro, asfalto e mar, neon com brilho de verdade, faróis acesos, sombra de contato em tudo e modelos refeitos — Lúcia, Jason, xerife, pedestres e carros com rosto, cabelo, roupa e detalhes • no aparelho forte entra bloom e reflexo completo; no fraco, o detector segura o FPS • <b>HDR:</b> buffer de luz em alta faixa com exposição automática — olhou pro sol/neon, fecha pra não estourar; entrou na sombra ou na mansão, abre pra ver o detalhe • <b>atualização grande:</b> ciclo de 10 minutos (dia/tarde/entardecer/noite) com sol e lua visíveis, postes e janelas acendendo à noite • ilusão de mapa gigante estilo San Andreas (neblina, skyline distante, placas de estrada, trânsito em curva na faixa certa obedecendo semáforo) • bombas de combustível que explodem e matam em câmera lenta • dano do carro por lado com capotagem, fumaça de escapamento e motor pegando fogo • pegadas na areia, natação com som real de água e espuma branca • Jason jogável e ordens pro sócio (despistar por 2 min, ficar parado, ir pra casa) • roda de armas com granada, cobertura e mira livre/travada • pedestres que fogem, chamam a polícia, brigam e se rendem • moto, food truck e guincho • soco em NPC, carro, bomba e no sócio — com a resposta dele na hora • suspensão de verdade: carro inclina com o terreno, mergulha na freada e as rodas apoiam exatas no chão (NPC com versão leve) • props derrubáveis com física: cones, caixas, barris que rolam, lixeiras, placas e guarda-sóis voam com carro, soco, tiro e explosão • terreno casado com o relevo: areia, grama e margem de rio sem faixa nem retângulo fora do lugar • <b>rodada do diretor:</b> soco animado de verdade (guarda, recuo, giro de tronco e extensão) • polícia mais fácil (menos viaturas, mais lentas, despiste rápido, táticas pesadas só nas estrelas altas) • passos dos NPCs com som real pela distância • carros passando com motor real em câmbio baixo, pan e Doppler • abertura corrigida: cada estrela sobe com seu whoosh • batida deforma a lataria do mesh, sem modelo trocado e sem destroçar de uma vez • todos os carros detalhados com interior igual ao seu • <b>limite do mapa:</b> encostou na linha vermelha ou na parede invisível, reset teleportando pra mansão (o carro vai junto) — o <b>N</b> no topo do minimapa marca o norte, e agora dá pra chegar lá pela rodovia da brecha das montanhas • <b>entrar no carro otimizado:</b> a tela escurece e o jogo cai pra 320p durante a ação, saindo do preto já na qualidade do monitor • <b>falas fora de cutscene com voz:</b> batida de carro, soco nos protagonistas e respostas às ordens pro sócio, tudo com a mesma voz das cutscenes • tela de carregamento de ~10 segundos por design, com arte e dicas girando • <b>motor por RPM:</b> sintetizador que acompanha o giro do seu carro e dos NPCs, sem vam-vam bombeando ao segurar o acelerador — o motor real antigo virou fundo abafado e baixinho da cidade • <b>direção mais solta:</b> o volante vira bem mais e a curva responde na hora • <b>suspensão na curva:</b> a carroceria inclina com o peso (body roll), sem ficar durona • <b>pôster do diretor:</b> a foto dele emoldurada na parede da sala da mansão da Lúcia, do lado da TV • <b>mapa expandido pro norte (rodovia pela brecha das montanhas):</b> Parque do Passeio com lago pra passear, <b>Vila Seca</b> rural pobre com <b>21 casas</b> de varal, sujeira e terra seca, <b>Condomínio Vista Alta</b> rico com rua asfaltada e casas lindas pra entrar, e <b>Porto Alto</b>, cidade bem maior que Neon Bay, com <b>33 casas + 33 comércios = 66 lugares</b> não acessíveis, <b>3 parques</b> e tudo asfaltado — mapa de ~2,5×2 km jogáveis ligados por rodovia, com trânsito e gente passeando • <b>polícia a pé</b> igual GTA: policial patrulha, desce da viatura, persegue, atira nas estrelas altas e prende de perto • <b>gente nos veículos:</b> motorista (e passageiro) nos carros, piloto de capacete nas motos, dois policiais nas viaturas — roubou, o dono foge • carro que explode <b>mata quem tá dentro</b> e vira <b>destroço inutilizável</b> • <b>Q destrava o mouse</b> pra escolher a arma clicando • <b>oclusão ambiental (SSAO)</b> no ESC e <b>resolução da tela escolhível</b> (480p–1440p ou automática) — no celular o degrau mediano continua mandando • <b>caça a bugs:</b> bomba do Posto Neon agora EXPLODE ao bater de carro (antes o colisor empurrava o carro pra fora e a explosão nunca disparava — encostar devagar amassa e vaza, insistir derruba), bomba explodida some inteira sem deixar faixa/visor flutuando nem parede invisível no destroço, e viatura/sócio batendo na bomba também explode • <b>rodada 23/12 — vidro e clima:</b> vidro trinca progressivo de verdade (para-brisa laminado teia no ponto da pancada e fica; lateral temperado craquela inteiro, segura um instante e cai), estilhaços com física que ficam no chão e crocam ao pisar/dirigir por cima, chuva em episódios com respingos, poças, céu fechando, relâmpago e trovão com atraso (ESC &gt; Gráficos Avançados: Chuva Auto/Ligada/Desligada), asfalto molhado escuro espelhando neon/farol/sirene em faixa borrada e secando aos poucos, e neblina volumétrica em bancos sobre o lago do Parque do Passeio, a praia e as ruas baixas, forte de madrugada e depois da chuva — tudo com opção no ESC pra reduzir/desligar se pesar • <b>rodada extra 23/12 — itens 6–10:</b> <b>ciclo de clima</b> sozinho (limpo → nublado → chuva → tempestade → abrindo), com céu, nuvem, vento, relâmpago e neblina acompanhando sem corte seco, e fase fixa ou automática no ESC &gt; Gráficos Avançados • <b>textura alta/4K opcional</b> no ESC &gt; Gráficos (nasce normal pensando nos 4 GB da GTX 970; ao ligar, as texturas procedurais são redesenhadas maiores de verdade, com estimativa de VRAM na tela — no celular o degrau de qualidade manda) • <b>parallax em tudo</b>: parede/fachada, calçada, asfalto, telhado, pedra, tronco, terreno e expansão norte ganham profundidade conforme o ângulo da câmera, com opção ligado/reduzido/desligado e desligamento automático no celular fraco/GPU de software • <b>grama que dobra</b> quando Lúcia/Jason, sócio, pedestre ou carro passa por cima, achatando e voltando suave atrás, só perto do player • <b>árvore balançando e folha caindo</b>: copas, pinheiros e palmeiras vergam no vento do ciclo (tempestade puxa forte) e folhas soltam das copas perto do player, caem girando, derivam no vento e pousam no chão • <b>rodada 24/12 — itens 11–15, vida urbana:</b> <b>pombos</b> ciscando na praça que levantam em revoada quando você chega perto/rápido e pousam de novo quando acalma, <b>rolinhas</b> voando em círculo sobre a praia com arrulho suave (nada de grito de gaivota) • <b>cachorros</b> farejando e abanando o rabo que latem de verdade e saem do caminho do carro, <b>gatos</b> de rabo alto que sentam pra lamber a pata, miam baixinho se você parar perto sem assustar e fogem se vier rápido • <b>guarda-chuva:</b> pedestre abre quando a chuva aperta, inclina contra o vento e fecha quando seca; quem não tem acelera o passo na chuva • <b>pedestre conversando e no celular:</b> duplas param pra conversar gesticulando com balãozinho (perigo encerra a conversa), outros andam de cabeça baixa rolando a tela acesa • <b>vitrines e letreiros:</b> padaria, café, livraria, floricultura, sorveteria, pet shop, loja de surf e farmácia nas fachadas das avenidas, com interior aceso, toldo, plaquinha ABERTO, neon com nome (o do café pisca igual letreiro velho) e brilho quente à noite — quantidade de bicho pelo detector, máximo opcional no ESC &gt; Experimentais</div>
     </main>
   <div class="menuFoot anim">
     <span>ROGER GAMES &nbsp;•&nbsp; <b>GT NEON 6</b> &nbsp;•&nbsp; CAPÍTULO 1 — SÓCIOS</span>
@@ -293,7 +340,7 @@
 </div>
 
 <div id="gameLoading">
-  <div class="loadArt"><picture><source media="(pointer:coarse)" srcset="assets/menu-chars-mobile.webp"><img src="assets/menu-chars.webp" alt="" loading="lazy" decoding="async"></picture><picture><source media="(pointer:coarse)" srcset="assets/menu-bg-mobile.webp"><img src="assets/menu-bg.webp" alt="" loading="lazy" decoding="async"></picture><picture><source media="(pointer:coarse)" srcset="assets/menu-fauna-mobile.webp"><img src="assets/menu-fauna.webp" alt="" loading="lazy" decoding="async"></picture></div>
+  <div class="loadArt"><picture><source media="(pointer:coarse), (pointer:none), (hover:none)" data-srcset="assets/menu-chars-mobile.webp"><img data-src="assets/menu-chars.webp" alt="" loading="lazy" decoding="async"></picture><picture><source media="(pointer:coarse), (pointer:none), (hover:none)" data-srcset="assets/menu-bg-mobile.webp"><img data-src="assets/menu-bg.webp" alt="" loading="lazy" decoding="async"></picture><picture><source media="(pointer:coarse), (pointer:none), (hover:none)" data-srcset="assets/menu-fauna-mobile.webp"><img data-src="assets/menu-fauna.webp" alt="" loading="lazy" decoding="async"></picture></div>
   <div class="artShade"></div>
   <div class="glInner">
     <div class="glLogo">GT NEON <span class="six">6</span></div>
@@ -302,15 +349,16 @@
   </div>
   <div class="loadSpinWrap"><span>CARREGANDO</span><div class="loadRing"></div></div>
 </div>
-<div id="loading">
-  <div class="loadArt"><picture><source media="(pointer:coarse)" srcset="assets/menu-chars-mobile.webp"><img src="assets/menu-chars.webp" alt="" loading="lazy" decoding="async"></picture><picture><source media="(pointer:coarse)" srcset="assets/menu-bg-mobile.webp"><img src="assets/menu-bg.webp" alt="" loading="lazy" decoding="async"></picture><picture><source media="(pointer:coarse)" srcset="assets/menu-fauna-mobile.webp"><img src="assets/menu-fauna.webp" alt="" loading="lazy" decoding="async"></picture></div>
-  <div class="artShade"></div>
-  <div class="glInner">
-    <div class="glLogo">GT NEON <span class="six">6</span></div>
-    <div class="glTip" id="loadTip"><span class="tipTag">DICA DE NEON BAY</span>Neon Bay ao pôr do sol: Lúcia e Jason acabaram de virar sócios.</div>
-    <div class="glBar"><i id="loadFill" style="width:72%"></i></div>
+<div id="loading" role="status" aria-label="Carregando Neon Bay em etapas">
+  <div class="bootDock">
+    <div class="bootTop"><span class="bootLogo">GT NEON <span class="six">6</span></span><span id="bootStage">Preparando Neon Bay…</span><span id="bootPct">0%</span><div class="loadRing bootRing" aria-hidden="true"></div></div>
+    <div class="glBar"><i id="loadFill" style="width:0%"></i></div>
+    <div id="loadTip">O menu já dá pra usar — o mundo monta em etapas, com progresso de verdade, sem congelar a tela.</div>
+    <div id="bootWarn" hidden>
+      <b>Demorando mais que o normal.</b> <span id="bootWarnTxt">A internet ou o aparelho podem estar sofrendo. Seu progresso salvo não se perde.</span>
+      <span class="bootWarnBtns"><button id="bootRetry" type="button">TENTAR DE NOVO</button><button id="bootWait" type="button">CONTINUAR ESPERANDO</button></span>
+    </div>
   </div>
-  <div class="loadSpinWrap"><span>CARREGANDO</span><div class="loadRing"></div></div>
 </div>
 
 <div id="cutscene" aria-live="polite">
@@ -399,27 +447,460 @@
 </div>
 </div><!-- /#appRoot: palco que cabe na área visível real -->
 
-<!-- GT NEON 6 — código do jogo modularizado em assets/js/ (mapa: assets/js/README.md).
-     Ordem importa: três.js primeiro, depois os módulos 01–18, todos com defer
-     (baixam em paralelo, executam em ordem depois do HTML, escopo global compartilhado). -->
-<script defer src="assets/three.min.js"></script>
-<script defer src="assets/js/01-nucleo.js"></script>
-<script defer src="assets/js/02-texturas.js"></script>
-<script defer src="assets/js/03-terreno-e-ruas.js"></script>
-<script defer src="assets/js/04-predios-e-props.js"></script>
-<script defer src="assets/js/05-mansao.js"></script>
-<script defer src="assets/js/06-personagens-e-carros.js"></script>
-<script defer src="assets/js/07-audio.js"></script>
-<script defer src="assets/js/08-estado-e-missoes.js"></script>
-<script defer src="assets/js/09-controles-e-fisica.js"></script>
-<script defer src="assets/js/10-jogador-e-direcao.js"></script>
-<script defer src="assets/js/11-mundo-vivo.js"></script>
-<script defer src="assets/js/12-combate-e-socio.js"></script>
-<script defer src="assets/js/13-missoes-secundarias-cenarios.js"></script>
-<script defer src="assets/js/14-missoes-secundarias-logica.js"></script>
-<script defer src="assets/js/15-camera-e-hud.js"></script>
-<script defer src="assets/js/16-cutscene-abertura.js"></script>
-<script defer src="assets/js/17-final-e-modo-foto.js"></script>
-<script defer src="assets/js/18-loop-principal.js"></script>
+<!-- URLs das etapas declaradas no HTML (não só strings soltas no JS):
+     o loader lê estes hrefs relativos, na ordem, um módulo por vez.
+     Âncoras inertes: não baixam nada sozinhas e não viram preload. -->
+<nav id="bootStageUrls" hidden aria-hidden="true">
+  <a href="assets/three.min.js" tabindex="-1"></a>
+  <a href="assets/js/01-nucleo.js" tabindex="-1"></a>
+  <a href="assets/js/02-texturas.js" tabindex="-1"></a>
+  <a href="assets/js/03-terreno-e-ruas.js" tabindex="-1"></a>
+  <a href="assets/js/04-predios-e-props.js" tabindex="-1"></a>
+  <a href="assets/js/05-mansao.js" tabindex="-1"></a>
+  <a href="assets/js/06-personagens-e-carros.js" tabindex="-1"></a>
+  <a href="assets/js/07-audio.js" tabindex="-1"></a>
+  <a href="assets/js/08-estado-e-missoes.js" tabindex="-1"></a>
+  <a href="assets/js/09-controles-e-fisica.js" tabindex="-1"></a>
+  <a href="assets/js/10-jogador-e-direcao.js" tabindex="-1"></a>
+  <a href="assets/js/11-mundo-vivo.js" tabindex="-1"></a>
+  <a href="assets/js/12-combate-e-socio.js" tabindex="-1"></a>
+  <a href="assets/js/13-missoes-secundarias-cenarios.js" tabindex="-1"></a>
+  <a href="assets/js/14-missoes-secundarias-logica.js" tabindex="-1"></a>
+  <a href="assets/js/15-camera-e-hud.js" tabindex="-1"></a>
+  <a href="assets/js/16-cutscene-abertura.js" tabindex="-1"></a>
+  <a href="assets/js/17-final-e-modo-foto.js" tabindex="-1"></a>
+  <a href="assets/js/18-expansao-e-sistemas.js" tabindex="-1"></a>
+  <a href="assets/js/19-loop-principal.js" tabindex="-1"></a>
+  <a href="assets/js/20-clima-e-vidro.js" tabindex="-1"></a>
+  <a href="assets/js/21-graficos-e-vegetacao.js" tabindex="-1"></a>
+  <a href="assets/js/22-vida-urbana.js" tabindex="-1"></a>
+</nav>
+
+<!-- GT NEON 6 — abertura em etapas (diretor 23/12, carregamento lento):
+     o menu aparece ANTES dos sistemas pesados e o mundo monta módulo a
+     módulo, na mesma ordem de sempre, respirando entre cada etapa pra
+     tela nunca congelar. A barra mostra progresso REAL (etapas concluídas,
+     ponderadas pelo tamanho de cada módulo). Sons locais só depois do
+     menu/mundo pronto. Aviso só se a barra ficar ~25s sem avançar (uma vez por travamento).
+     Download SEQUENCIAL, um módulo por vez (correção 24/12, print do app):
+     nada de pré-baixar as 23 etapas disputando com o Motor 3D.
+     Mapa dos módulos: assets/js/README.md -->
+<script>
+(function(){
+"use strict";
+var t0=performance.now();
+var STAGES=[
+ ["assets/three.min.js","Motor 3D",865],
+ ["assets/js/01-nucleo.js","Núcleo e qualidade",78],
+ ["assets/js/02-texturas.js","Texturas de Neon Bay",47],
+ ["assets/js/03-terreno-e-ruas.js","Terreno, ruas e pontes",47],
+ ["assets/js/04-predios-e-props.js","Prédios e props",59],
+ ["assets/js/05-mansao.js","Mansão da Lúcia",35],
+ ["assets/js/06-personagens-e-carros.js","Personagens e carros",52],
+ ["assets/js/07-audio.js","Sistema de áudio",39],
+ ["assets/js/08-estado-e-missoes.js","Estado e missões",33],
+ ["assets/js/09-controles-e-fisica.js","Controles e física",28],
+ ["assets/js/10-jogador-e-direcao.js","Jogador e direção",43],
+ ["assets/js/11-mundo-vivo.js","Mundo vivo",49],
+ ["assets/js/12-combate-e-socio.js","Combate e sócio",44],
+ ["assets/js/13-missoes-secundarias-cenarios.js","Missões secundárias",31],
+ ["assets/js/14-missoes-secundarias-logica.js","Missões secundárias",44],
+ ["assets/js/15-camera-e-hud.js","Câmera e HUD",18],
+ ["assets/js/16-cutscene-abertura.js","Cutscene de abertura",53],
+ ["assets/js/17-final-e-modo-foto.js","Final e modo foto",39],
+ ["assets/js/18-expansao-e-sistemas.js","Expansão do norte",61],
+ ["assets/js/19-loop-principal.js","Loop principal",24],
+ ["assets/js/20-clima-e-vidro.js","Clima e vidro",59],
+ ["assets/js/21-graficos-e-vegetacao.js","Gráficos e vegetação",36],
+ ["assets/js/22-vida-urbana.js","Vida urbana",50]
+];
+/* URL canônica vem do HTML (#bootStageUrls), não de string solta: se o
+   hospedeiro reescrever hrefs, o loader segue o href declarado. Mantém o
+   caminho relativo (getAttribute), que é o que o ZIP/GitHub e o app usam. */
+try{
+  var stageLinks=document.querySelectorAll("#bootStageUrls > a[href]");
+  if(stageLinks.length===STAGES.length){
+    for(var si=0;si<STAGES.length;si++){
+      var declared=stageLinks[si].getAttribute("href");
+      if(declared)STAGES[si][0]=declared;
+    }
+  }
+}catch(e){}
+var total=0;STAGES.forEach(function(s){total+=s[2];});
+function $(id){return document.getElementById(id);}
+var boot=window.__gtBoot={t0:t0,ready:false,menuShown:false,gestured:false,
+  queued:null,stage:"",stageIdx:-1,stageDone:0,pct:0,error:null,
+  audioWanted:false,timings:[],pendingToggles:{}};
+document.body.classList.add("booting");
+/* TV: rótulo honesto no seletor de qualidade já no menu inicial */
+try{
+  if(/smarttv|smart-tv|tizen|webos|web0s|netcast|hbbtv|android tv|googletv|google tv|bravia|viera|nettv|appletv|apple tv|fire tv|roku|crkey|chromecast|vidaa/i.test(navigator.userAgent||"")){
+    boot.isTV=true;
+    var mq=document.querySelector("#mqBox .mqLabel");
+    if(mq)mq.textContent="📺 TV";
+  }
+}catch(e){}
+/* save existente já rotula CONTINUAR no menu inicial (só lê, nunca escreve) */
+var hasSave=false;
+try{
+  var raw=window.localStorage&&window.localStorage.getItem("gtneon6-cidade-neon-save-v1");
+  if(raw){var d=JSON.parse(raw);hasSave=!!(d&&d.v===1);}
+}catch(e){}
+if(hasSave&&!/[?&]foto/.test(window.location.search||"")){
+  var pb=$("playBtn");if(pb)pb.textContent="CONTINUAR";
+  var sn=$("saveNote");if(sn)sn.textContent="Progresso salvo neste aparelho";
+}
+/* Aviso de demora olha PROGRESSO REAL (correção 24/12): se a % está
+   avançando, nada de assustar dizendo que não carrega. Só avisa uma vez
+   se ficar ~25s sem avanço de etapa/%, e CONTINUAR ESPERANDO silencia
+   até a % mudar e travar de novo — nunca volta em loop a cada 20s. */
+var STALL_MS=25000;
+var lastProgressAt=performance.now(),lastProgressPct=-1;
+var stallWarnKey=null,stallDismissedKey=null;
+boot.stallWarns=0;boot.retries=0;
+function stallKey(){return boot.stageIdx+":"+boot.stageDone+":"+Math.round(boot.pct);}
+function setDock(stage,pct,note){
+  boot.stage=stage;boot.pct=pct;
+  if(pct>lastProgressPct+0.01){ /* avançou de verdade: zera o relógio do travamento */
+    lastProgressPct=pct;lastProgressAt=performance.now();
+    stallWarnKey=null;stallDismissedKey=null;
+    if(!boot.error)hideWarn();
+  }
+  var st=$("bootStage"),pc=$("bootPct"),fill=$("loadFill"),tip=$("loadTip");
+  if(st)st.textContent=stage;
+  if(pc)pc.textContent=Math.round(pct)+"%";
+  if(fill)fill.style.width=pct+"%";
+  if(note&&tip)tip.textContent=note;
+  if(pct>=100)hideWarn(); /* terminou: aviso de demora some na hora */
+}
+function showWarn(msg,isError){
+  var w=$("bootWarn");if(!w)return;
+  if(msg){var tx=$("bootWarnTxt");if(tx)tx.textContent=msg;}
+  var wait=$("bootWait");if(wait)wait.style.display=isError?"none":"";
+  w.hidden=false;
+}
+function hideWarn(){var w=$("bootWarn");if(w)w.hidden=true;}
+setInterval(function(){
+  if(boot.ready||boot.error||boot.pct>=100)return;
+  var semAvanco=performance.now()-lastProgressAt;
+  if(semAvanco<STALL_MS)return;
+  var key=stallKey();
+  if(key===stallWarnKey||key===stallDismissedKey)return; /* uma vez por travamento */
+  stallWarnKey=key;boot.stallWarns++;
+  showWarn("Faz "+Math.round(semAvanco/1000)+"s sem a barra avançar ("+Math.round(boot.pct)+"% — "+boot.stage+"). Pode ser a internet lenta: o jogo continua tentando sozinho, sem você precisar fazer nada. Seu progresso salvo não se perde.");
+},1000);
+var rb=$("bootRetry"),wb=$("bootWait");
+if(rb)rb.addEventListener("click",function(){try{window.location.reload();}catch(e){}});
+if(wb)wb.addEventListener("click",function(){
+  hideWarn();
+  stallDismissedKey=stallKey(); /* silencia até avançar e travar de novo */
+});
+function showMenu(){
+  if(boot.menuShown)return;
+  boot.menuShown=true;
+  document.body.classList.add("introDone");
+  var intro=$("intro");if(intro)intro.classList.add("done");
+  if(!boot.ready)setDock(boot.stage||"Montando Neon Bay…",boot.pct,
+    boot.queued?"Pedido guardado — entra assim que Neon Bay terminar de montar.":
+    "Menu liberado: escolha qualidade/meta de FPS ou aperte JOGAR — o mundo termina de montar em etapas.");
+}
+boot.showMenu=showMenu;
+function queueStart(mode){
+  if(boot.ready){if(typeof startGame==="function")startGame(mode);return;}
+  boot.queued=mode;document.body.classList.add("boot-queued");showMenu();
+  setDock(boot.stage||"Montando Neon Bay…",boot.pct,
+    "Pedido guardado — entra assim que Neon Bay terminar de montar ("+Math.round(boot.pct)+"%).");
+}
+boot.queueStart=queueStart;
+/* gesto do usuário: som só destrava depois do menu/mundo pronto */
+["pointerdown","keydown","touchend"].forEach(function(ev){
+  document.addEventListener(ev,function(){boot.gestured=true;},{passive:true});
+});
+/* intro: toque pula direto pro menu enquanto monta (sem reiniciar a abertura) */
+var introEl=$("intro");
+if(introEl)introEl.addEventListener("click",function(e){
+  if(boot.ready)return; /* pronto: comportamento aprovado de sempre (som + abertura) */
+  e.stopImmediatePropagation();
+  boot.gestured=true;showMenu();
+});
+setTimeout(function(){if(!boot.ready)showMenu();},6000); /* montando ainda aos 6s: menu libera, mundo segue em etapas */
+/* ---- menu utilizável antes dos sistemas pesados ---- */
+function menuButtons(){
+  return Array.prototype.filter.call(document.querySelectorAll("#mainMenu > button"),
+    function(b){return b.style.display!=="none";});
+}
+function selectBtn(b){
+  menuButtons().forEach(function(x){x.classList.toggle("sel",x===b);});
+  var desc=$("menuDesc");
+  if(desc&&b)desc.textContent=b.getAttribute("data-desc")||"";
+}
+var newArmed=false,newTimer=null;
+function onMenuClick(id){
+  return function(e){
+    if(boot.ready)return; /* handlers do jogo assumem */
+    e.stopImmediatePropagation();boot.gestured=true;showMenu();selectBtn($(id));
+    if(id==="playBtn"){queueStart(hasSave?"continue":"story");}
+    else if(id==="newBtn"){
+      if(!hasSave){queueStart("story");return;}
+      if(!newArmed){
+        newArmed=true;$("newBtn").textContent="APAGAR O SAVE E RECOMEÇAR?";
+        newTimer=setTimeout(function(){newArmed=false;$("newBtn").textContent="NOVO JOGO";},3500);
+        return;
+      }
+      if(newTimer)clearTimeout(newTimer);
+      queueStart("story");
+    }
+    else if(id==="howBtn"||id==="featBtn"){
+      var mine=$(id==="howBtn"?"howPanel":"featPanel");
+      var other=$(id==="howBtn"?"featPanel":"howPanel");
+      if(other)other.classList.remove("open");
+      if(mine){mine.classList.toggle("open");
+        if(mine.classList.contains("open"))mine.scrollIntoView({block:"nearest"});}
+    }
+    else if(id==="photoBtn"){try{window.location.search="?foto=ultra";}catch(err){}}
+    else if(id==="lodBtn"||id==="hdrBtn"){
+      /* antes do módulo que lê a preferência, grava direto; depois, guarda
+         o toque e aplica no botão real assim que o mundo ficar pronto */
+      var key=id==="lodBtn"?"gtneon6-lod":"gtneon6-hdr";
+      var readStage=id==="lodBtn"?3:2;
+      if(boot.stageDone<readStage){
+        var cur=null;try{cur=window.localStorage.getItem(key);}catch(err){}
+        var on=cur==="0"; /* padrão ligado: sem valor = ligado */
+        try{window.localStorage.setItem(key,on?"1":"0");}catch(err){}
+        $(id).textContent=(id==="lodBtn"?"LOD — DETALHE POR DISTÂNCIA: ":"HDR — EXPOSIÇÃO AUTOMÁTICA: ")+(on?"LIGADO":"DESLIGADO");
+      }else{
+        boot.pendingToggles[id]=(boot.pendingToggles[id]||0)+1;
+        setDock(boot.stage,boot.pct,"Toque guardado — aplica assim que Neon Bay terminar de montar.");
+      }
+    }
+  };
+}
+["playBtn","newBtn","howBtn","featBtn","lodBtn","hdrBtn","photoBtn"].forEach(function(id){
+  var b=$(id);if(b)b.addEventListener("click",onMenuClick(id));
+});
+/* qualidade/meta antes do módulo 01: grava na mesma chave, preservando o resto */
+function earlySettings(patch){
+  try{
+    var s={};var r=window.localStorage.getItem("gtneon6-settings");
+    if(r){var p=JSON.parse(r);if(p&&typeof p==="object")s=p;}
+    for(var k in patch)s[k]=patch[k];
+    window.localStorage.setItem("gtneon6-settings",JSON.stringify(s));
+  }catch(e){}
+}
+Array.prototype.forEach.call(document.querySelectorAll(".mqChip"),function(b){
+  b.addEventListener("click",function(e){
+    if(boot.stageDone>=2)return; /* módulo 01 já ligou o seletor de verdade */
+    e.stopImmediatePropagation();boot.gestured=true;showMenu();
+    Array.prototype.forEach.call(document.querySelectorAll(".mqChip"),function(x){
+      var on=x===b;x.classList.toggle("on",on);x.setAttribute("aria-pressed",on?"true":"false");
+    });
+    earlySettings({mobileQuality:b.getAttribute("data-mq"),gfx:"auto"});
+    setDock(boot.stage,boot.pct,"Qualidade guardada — vale já nesta abertura.");
+  });
+});
+Array.prototype.forEach.call(document.querySelectorAll(".fpsChip"),function(b){
+  b.addEventListener("click",function(e){
+    if(boot.stageDone>=2)return;
+    e.stopImmediatePropagation();boot.gestured=true;showMenu();
+    Array.prototype.forEach.call(document.querySelectorAll(".fpsChip"),function(x){
+      var on=x===b;x.classList.toggle("on",on);x.setAttribute("aria-pressed",on?"true":"false");
+    });
+    var v=b.getAttribute("data-fps");
+    earlySettings({fpsTarget:v==="30"?30:(v==="60"?60:v)});
+    setDock(boot.stage,boot.pct,"Meta de FPS guardada — vale já nesta abertura.");
+  });
+});
+/* teclado/controle da TV no menu enquanto monta */
+document.addEventListener("keydown",function(e){
+  if(boot.ready)return;
+  if(!boot.menuShown){
+    if(e.code==="Enter"||e.code==="Space"){e.preventDefault();boot.gestured=true;showMenu();}
+    return;
+  }
+  var items=menuButtons();if(!items.length)return;
+  var idx=0;items.forEach(function(b,i){if(b.classList.contains("sel"))idx=i;});
+  if(e.code==="ArrowDown"||e.code==="ArrowRight"||e.code==="KeyS"||e.code==="KeyD"){
+    e.preventDefault();selectBtn(items[(idx+1)%items.length]);
+  }else if(e.code==="ArrowUp"||e.code==="ArrowLeft"||e.code==="KeyW"||e.code==="KeyA"){
+    e.preventDefault();selectBtn(items[(idx-1+items.length)%items.length]);
+  }else if(e.code==="Enter"||e.code==="NumpadEnter"){
+    e.preventDefault();items[idx].click();
+  }
+});
+/* Download sequencial, UM módulo por vez, execução única garantida.
+   Por que não preload/fetch de tudo (causa do print 24/12, "TROPEÇOU
+   EM: MOTOR 3D — 0%" no app): a versão anterior disparava as 23 etapas
+   de uma vez; no ambiente hospedado cada fetch vira uma requisição pelo
+   canal do app (sem cancelamento de verdade), então o Motor 3D — o
+   maior arquivo — disputava com todos os módulos, estourava o timeout,
+   e o retry com "?retry=…&t=…" ainda mudava o caminho do asset, que o
+   hospedeiro não reconhece. Resultado: 0% pra sempre.
+   Agora: só a etapa atual baixa (fetch do caminho relativo declarado
+   no HTML, sem query no retry, timeout folgado pro arquivo grande em
+   rede lenta, nova tentativa espaçada) e só o texto da tentativa que
+   chegou dentro do prazo é executado, uma única vez, como script
+   clássico inline. Tentativa que estoura o prazo e chega depois é
+   descartada sem executar — nunca roda o módulo duas vezes.
+   Em file:// (ZIP aberto no disco) fetch não funciona: fica a tag
+   script clássica, e timeout ali só avisa e continua esperando a MESMA
+   tag (sem retry executável por cima). */
+function breathe(){
+  return new Promise(function(resolve){
+    var done=false;
+    function fin(){if(!done){done=true;resolve();}}
+    setTimeout(fin,140); /* TV sem rAF visível não pode travar a fila */
+    requestAnimationFrame(function(){requestAnimationFrame(function(){setTimeout(fin,0);});});
+  });
+}
+function stageTimeoutMs(i){
+  /* Motor 3D tem ~865 KB: em rede bem lenta ele precisa de folga de
+     verdade antes de qualquer retry. Módulos são pequenos (<=80 KB). */
+  return i===0?90000:45000;
+}
+/* http/https e também a origem opaca do app hospedado (onde o fetch do
+   canal resolve o caminho relativo); só file:// fica na tag script. */
+var canFetch=(window.location.protocol||"")!=="file:"&&
+  typeof window.fetch==="function";
+function executeStageText(i,txt){
+  var s=document.createElement("script");
+  s.textContent=txt+"\n//# sourceURL="+STAGES[i][0]+"\n";
+  document.body.appendChild(s); /* clássico inline: executa já, uma vez */
+  if(s.parentNode)s.parentNode.removeChild(s);
+  if(i===0&&typeof window.THREE==="undefined")
+    throw new Error(STAGES[i][0]+" sem THREE");
+}
+function fetchStageOnce(i,attempt){
+  return new Promise(function(resolve,reject){
+    var done=false;
+    var ctrl=null;
+    try{ctrl=new AbortController();}catch(e){}
+    var timer=setTimeout(function(){
+      if(done)return;done=true;
+      try{if(ctrl)ctrl.abort();}catch(e){}
+      reject(new Error(STAGES[i][0]+" timeout"));
+    },stageTimeoutMs(i));
+    var opts={};
+    if(ctrl)opts.signal=ctrl.signal;
+    if(attempt>1)opts.cache="no-store"; /* retry sem query: caminho intacto */
+    fetch(STAGES[i][0],opts).then(function(r){
+      if(!r.ok)throw new Error(STAGES[i][0]+" HTTP "+r.status);
+      return r.text();
+    }).then(function(txt){
+      if(done)return; /* chegou depois do prazo: descarta, nunca executa */
+      done=true;clearTimeout(timer);
+      try{executeStageText(i,txt);}catch(err){reject(err);return;}
+      resolve();
+    },function(err){
+      if(done)return;done=true;clearTimeout(timer);reject(err);
+    });
+  });
+}
+function fileStageOnce(i){
+  return new Promise(function(resolve,reject){
+    var s=document.createElement("script");
+    s.async=false;
+    var done=false,warned=false;
+    var timer=setTimeout(function(){
+      if(done||warned)return;warned=true;
+      setDock("Montando: "+STAGES[i][1]+"… (demorando)",boot.pct,
+        "Esse pedaço está demorando pra abrir. O jogo continua esperando ele — seu progresso salvo não se perde.");
+    },stageTimeoutMs(i));
+    s.onload=function(){
+      if(done)return;done=true;clearTimeout(timer);
+      if(i===0&&typeof window.THREE==="undefined"){
+        reject(new Error(STAGES[i][0]+" sem THREE"));return;
+      }
+      resolve();
+    };
+    s.onerror=function(){
+      if(done)return;done=true;clearTimeout(timer);
+      if(s.parentNode)s.parentNode.removeChild(s);
+      reject(new Error(STAGES[i][0]));
+    };
+    s.src=STAGES[i][0];
+    document.body.appendChild(s);
+  });
+}
+function loadStage(i){
+  var MAX_ATTEMPTS=3;
+  function attempt(n){
+    if(n>1){
+      boot.retries++;
+      setDock("Tentando de novo: "+STAGES[i][1]+" (tentativa "+n+" de "+MAX_ATTEMPTS+")…",boot.pct,
+        "Um pedaço do jogo pendurou no download e o jogo está baixando ele de novo sozinho. Não precisa fazer nada — seu progresso salvo não se perde.");
+      var w=$("bootWarn");
+      if(w&&!w.hidden){var tx=$("bootWarnTxt");
+        if(tx)tx.textContent="Baixando de novo: "+STAGES[i][1]+" (tentativa "+n+" de "+MAX_ATTEMPTS+"), "+Math.round(boot.pct)+"% montado. Pode só esperar — seu progresso salvo não se perde.";}
+    }
+    var work=canFetch?fetchStageOnce(i,n):fileStageOnce(i);
+    return work.catch(function(err){
+      if(n>=MAX_ATTEMPTS)throw err;
+      /* retry espaçado: rede lenta respira, sem martelar o hospedeiro */
+      return new Promise(function(r){setTimeout(r,n===1?2000:5000);})
+        .then(function(){return attempt(n+1);});
+    });
+  }
+  return attempt(1);
+}
+function idle(fn){
+  if(window.requestIdleCallback)requestIdleCallback(fn,{timeout:2500});
+  else setTimeout(fn,350);
+}
+function onReady(){
+  boot.ready=true;boot.pct=100;
+  setDock("Neon Bay pronta",100,"");
+  hideWarn();
+  document.body.classList.remove("booting");
+  var lf=$("loadFill");if(lf)lf.style.width="100%";
+  setTimeout(function(){var l=$("loading");if(l)l.classList.add("gone");},450);
+  /* sincroniza seleção feita no menu inicial com a navegação do jogo */
+  try{
+    var sel=document.querySelector("#mainMenu > button.sel");
+    if(sel&&typeof selectMenuById==="function")selectMenuById(sel.id);
+  }catch(e){}
+  Object.keys(boot.pendingToggles).forEach(function(id){
+    for(var n=0;n<boot.pendingToggles[id];n++){var b=$(id);if(b)b.click();}
+  });
+  boot.pendingToggles={};
+  if(boot.queued){
+    var mode=boot.queued;boot.queued=null;
+    setTimeout(function(){if(typeof startGame==="function")startGame(mode);},60);
+    return;
+  }
+  /* sons locais só agora: menu na tela, mundo pronto, em tempo ocioso */
+  if(boot.menuShown){
+    idle(function(){
+      if(typeof preloadVoices==="function")preloadVoices();
+      if(boot.gestured&&typeof initAudio==="function")initAudio();
+      else if(typeof startMenuMusic==="function")startMenuMusic();
+    });
+  }
+}
+var doneWeight=0;
+function run(i){
+  if(i>=STAGES.length){onReady();return;}
+  boot.stageIdx=i;
+  setDock("Montando: "+STAGES[i][1]+"…",doneWeight/total*100);
+  var start=performance.now();
+  loadStage(i).then(function(){
+    boot.timings.push({stage:STAGES[i][1],ms:Math.round(performance.now()-start)});
+    doneWeight+=STAGES[i][2];boot.stageDone=i+1;
+    setDock("Montando: "+STAGES[i][1]+" ✓",doneWeight/total*100,
+      doneWeight>=total?"Neon Bay pronta.":
+      (boot.queued?"Pedido guardado — entra assim que Neon Bay terminar de montar.":
+      (boot.menuShown?"Menu liberado: escolha qualidade/meta de FPS ou aperte JOGAR — o mundo termina de montar em etapas.":undefined)));
+    return breathe();
+  }).then(function(){run(i+1);}).catch(function(err){
+    boot.error=String(err&&err.message||err);
+    document.body.classList.add("boot-error");
+    setDock("Tropeçou em: "+STAGES[i][1],doneWeight/total*100,
+      "Um pedaço do jogo não baixou. Tenta de novo — seu progresso salvo não se perde.");
+    showWarn("Um pedaço do jogo ("+STAGES[i][1]+") não baixou nem tentando de novo — provavelmente a internet. Toca em TENTAR DE NOVO: seu progresso salvo não se perde.",true);
+  });
+}
+setDock("Preparando Neon Bay…",0);
+run(0);
+})();
+</script>
 </body>
 </html>
