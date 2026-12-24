@@ -129,6 +129,14 @@ function makeHeli(){
   rotorDisc.rotation.x=-Math.PI/2;rotor.add(rotorDisc);
   var heliStripe=box(3.06,0.34,2.4,new THREE.MeshBasicMaterial({color:0xffd23e}),0,0.28,0.2,g);
   heliStripe.castShadow=false;
+  /* assinatura policial Miami: faixa azul-marinho/branca, holofote e antenas */
+  [-1,1].forEach(function(sd){
+    var ant=box(0.05,0.7,0.05,matPole,sd*0.7,1.15,-1.3,g);ant.rotation.x=0.4;ant.castShadow=false;
+    var step=box(0.5,0.07,0.9,matPole,sd*1.55,-1.35,0.5,g);step.castShadow=false;
+  });
+  var searchPod=new THREE.Mesh(new THREE.SphereGeometry(0.34,12,10),
+    new THREE.MeshStandardMaterial({color:0x14141c,roughness:.4,metalness:.5}));
+  searchPod.position.set(0.85,-1.25,1.15);g.add(searchPod);
   var spotLight=new THREE.SpotLight(0xfff0c0,1100,95,0.34,0.55,1.7);
   spotLight.position.set(0,-1.2,0.9);g.add(spotLight);
   spotLight.target.position.set(0,-32,3);g.add(spotLight.target);
@@ -553,7 +561,7 @@ function buyCar(item){
   }
   if(P.money<item.price){toast('SEM GRANA','Faz mais missões, sócio',2200);return;}
   addMoney(-item.price);
-  var entry={id:'car-'+item.type+'-'+Date.now(),type:item.type,color:pick(carPaints),name:item.name};
+  var entry={id:'car-'+item.type+'-'+Date.now(),type:item.type,color:pickCarPaint(item.type),name:item.name};
   ownedCars.push(entry);
   var car2=addCar(item.type,entry.color,165,-58,Math.PI,'parked');
   car2.owner='player';car2.ownedId=entry.id;

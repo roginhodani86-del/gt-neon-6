@@ -86,3 +86,102 @@ Baixados do Wikimedia Commons, arquivos locais em `assets/`:
    módulos anteriores (ou do próprio). Dentro de funções chamadas durante
    o gameplay, pode usar qualquer módulo — a essa altura todos carregaram.
 5. Cada módulo começa com `"use strict";` — manter.
+
+## Rodada de correção de bugs — 24/12/2026 (1h, ordem do diretor)
+
+1. **Botão do carro no celular**: a regra `body.mobile .tbtn{display:none}`
+   escondia ENTRAR/SAIR/PULAR/CÂM/TROCAR. Agora ENTRAR aparece perto de
+   carro dirigível (5,6 m) e SAIR fica sempre visível dentro do carro,
+   retrato e paisagem; PULAR/FREIO, CÂM e TROCAR voltaram sem sobrepor
+   joystick/minimapa/HUD. PC segue no E.
+2. **Soco em NPC andando**: mira automática (vira pro alvo + passinho),
+   bloqueio por parede/carro (`punchBlocked`), impacto na câmera e
+   reação ao levantar (valentão revida, resto foge) via `_afterDown`.
+   Soco no sócio com falas preservado.
+3. **Colisão**: colisores girados (`rot`) em `collideCircle`/
+   `pointInCollider` (casas da expansão, garagem, puxadinho, bancos);
+   cerca-viva da mansão/jardim do condomínio e cerca da Vila Seca
+   sólidas com vão na passagem; postes de placa no lugar do bloco
+   invisível central; carro sólido a pé no formato real (caixa girada);
+   corpo do pedestre sólido. Prédios/vitrines/posto/bombas/mansão já
+   tinham colisor e foram conferidos; props derrubáveis intactos.
+4. **Objetivo no celular**: caixa de objetivo + minimapa voltaram
+   (estavam escondidos com o `#hud`); marcador no mundo já existia.
+5. **Buzina nova** (exceção autorizada só pra buzina): síntese original
+   dual-tone 370+440 Hz com harmônicos, segurar = contínua (H no PC,
+   botão BUZINA no celular). Nenhum carro foi alterado.
+6. **Grama do começo**: o gramado da mansão ficava fora dos tufos do
+   item 9 (rejeitado por estar dentro do polígono da cidade) — agora
+   entra e dobra a pé e de carro. Cerca-viva ganhou colisor; gramado
+   baixo continua atravessável, dobrando.
+7. **Frente da mansão**: o caminhozinho era faixa com fade desenhada
+   antes do gramado e fundia com a grama. Agora é pedra clara com
+   borda escura por cima do gramado, alinhado porta → rua, e tufo/
+   flor não nasce sobre ele. Mansão não foi movida.
+8. **Vento nas árvores**: balanço do item 10 existia mas era ~12 cm no
+   topo (invisível no celular). Amplitude por aparelho no shader
+   (PC 2,15x, celular 1,55x, pinheiro 0,55x), rajada ocasional no
+   clima e queda por distância no shader. Sem custo de CPU por árvore.
+9. **MODO PC / MODO MOBILE** no menu principal (+ ESC sincronizado,
+   persistido; automático = detector). PC: alta otimizada GTX 970,
+   textura ALTA (4K só manual), item 10 completo. Mobile: versão
+   simplificada — vento mínimo/perto, folhas esparsas, reflexo/
+   parallax/neblina/chuva reduzidos pelo degrau, textura teto
+   mediano, densidade longe reduzida; nunca pixelado, nunca perde
+   botão/objetivo/colisão. Forçar PC no celular avisa que pode
+   travar/esquentar. **Cacos de vidro**: PC 44 cacos/52s com quique;
+   mobile 9–14 cacos/14s, queda simples recalculando a superfície
+   todo frame (não atravessa chão), assenta, some e croca ao pisar.
+10. **Céu PC + detalhamento**: nuvens FBM no shader do céu (cumulus
+    topo quente/base cinza, silver lining, cirrus; cobertura pelo
+    clima) — ALTO/ULTRA cheias, MÉDIO macias, BAIXO/mobile barato.
+    Seletor DETALHE AUTO/BAIXO/MÉDIO/ALTO/ULTRA no menu + ESC,
+    persistido; AUTO = PC ALTO otimizado, celular MÉDIO legível.
+    ULTRA avisa em qualquer aparelho; 4K só onde cabe.
+11. **Veículos refeitos — Miami** (24/12, 510 referências em 17
+    categorias; padrões sem copiar marca/logo/modelo): mesma quantidade
+    de tipos — 8 dirigíveis (sedã de trânsito claro/cromado, esportivo
+    supercarro Ocean Drive largo/baixo com asa/neon embaixo, picape alta
+    de grade grande e caçamba funda, táxi amarelo xadrez com calota e
+    letreiro na porta, viatura SUV alta faixa azul com holofote e roda de
+    aço, moto esportiva de praia com aro colorido, food truck pastel de
+    orla com luzinhas, guincho com chevron/escapamento vertical) + barco
+    e helicóptero policial polidos. Silhueta/proporção própria por tipo
+    (tabela `VEH_SPEC` no módulo 06), farol/lanterna com assinatura,
+    grade genérica sem logo, roda desenhada por categoria, paleta de
+    Miami por classe e trânsito com sedã/picape dominantes. Silhueta vale
+    no simples (mobile) e no detalhado (PC); simples com metade dos
+    vértices de antes (roundedBox 1 segmento). Colisão, dano/deformação,
+    vidro, fumaça, ocupantes, entrar/sair, buzina e LOD preservados —
+    proxy de LOD agora mantém a silhueta do tipo.
+    Verificação headless (sem print, ordem do diretor): 8 tipos ×
+    simples/detalhado instanciados com o THREE do jogo — 160/160
+    (rodas, painéis de vidro, dims, bbox, LOD, deformação com vidro
+    junto e blob/neon fora); lógica da rodada 28/28 (ENTRAR/SAIR e
+    rótulos, soco em NPC andando fora do rumo, colisão amostral incl.
+    colisor girado, seletores MODO/DETALHE persistidos e inválidos
+    rejeitados, 14 cacos mobile assentando exatos na superfície em
+    ladeira, objetivo/minimapa/botões no HTML+CSS retrato e paisagem).
+    Gameplay filmado no aparelho continua dependendo do teste do diretor.
+12. **Nuvem volumétrica PC** (24/12, 240 referências em 8 categorias):
+    raymarch curto (10–22 passos por DETALHE) numa camada y=185–345 no
+    shader do céu, ruído fbm 3D, base achatada, topo arredondado,
+    auto-sombra (amostra em direção ao sol), silver lining, pôr do sol
+    tingindo por baixo, base escura de tempestade, cirrus fino separado,
+    cobertura/vento do ciclo de clima (mesmo vento das árvores).
+    MODO PC ALTO/ULTRA liga; MÉDIO reduz passos; BAIXO/MOBILE céu FBM
+    simplificado; forçar PC no celular liga com passos contidos.
+    Raymarch em render target de MEIA resolução (metade do buffer de
+    desenho, half-float), composto no shader do céu; saída antecipada
+    quando a nuvem fecha. Custo estimado GTX 970: ~1/4 dos pixels do
+    céu × 15–17 passos no ALTO — só o teste no PC confirma o FPS.
+    Auditoria das alegações da rodada (diretor incrédulo, com razão):
+    núcleo provado por teste headless — ENTRAR/SAIR+rótulos, soco em NPC
+    andando, colisão amostral por região + vão da cerca-viva, objetivo/
+    distância/marcador, buzina 370+440, grama/caminho da mansão, vento
+    PC>mobile, seletores MODO/DETALHE/META FPS persistidos, cacos mobile
+    assentando, nuvem por modo/detalhe e cobertura por fase do clima.
+    Achado e corrigido na auditoria: chips MODO/DETALHE estavam mortos
+    até o módulo 01 carregar (agora têm fiação antecipada igual à
+    qualidade/meta). Visual no aparelho (nuvem, vento, grama, botões em
+    retrato/paisagem) só o teste do diretor confirma.

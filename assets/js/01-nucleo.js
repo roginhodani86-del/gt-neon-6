@@ -285,7 +285,7 @@ var SETTINGS=(function(){
      do jogador (ligado por padrão; desligar volta pra otimização antiga) */
   var s={allDetailed:true,blur:true,gfx:'auto',mouseLock:true,ao:true,resolution:'auto',
     weather:'auto',rain:'auto',fog:'auto',wetReflect:true,textureQuality:'normal',parallax:'auto',
-    grassBend:'auto',leaves:'auto',rainFx:'auto',urbanLife:'auto',mobileQuality:'auto',fpsTarget:'auto'}; /* qualidade no celular: automatico MEDIANO adaptativo e o padrao; meta de FPS no recomendado (diretor 23/12) */ /* EXPERIMENTAIS (diretor 23/12): pesado nasce no automático seguro */ /* rodada 23/12: clima (06) + textura 4K opcional DESLIGADA (07) + parallax auto (08) */
+    grassBend:'auto',leaves:'auto',rainFx:'auto',urbanLife:'auto',mobileQuality:'auto',fpsTarget:'auto',deviceMode:'auto',detail:'auto'}; /* qualidade no celular: automatico MEDIANO adaptativo e o padrao; meta de FPS no recomendado (diretor 23/12) */ /* EXPERIMENTAIS (diretor 23/12): pesado nasce no automático seguro */ /* rodada 23/12: clima (06) + textura 4K opcional DESLIGADA (07) + parallax auto (08) */
   if(PHOTO_MODE){s.allDetailed=true;return s;} /* print: tudo detalhado */
   try{
     var raw=window.localStorage&&window.localStorage.getItem('gtneon6-settings');
@@ -311,6 +311,8 @@ var SETTINGS=(function(){
       if(['auto','max','off'].indexOf(d.urbanLife)>=0)s.urbanLife=d.urbanLife;
       if(['auto','leve','mediano','alta','ultra'].indexOf(d.mobileQuality)>=0)s.mobileQuality=d.mobileQuality;
       if(d.fpsTarget==='auto'||d.fpsTarget==='free'||d.fpsTarget===30||d.fpsTarget===60)s.fpsTarget=d.fpsTarget;
+      if(['auto','pc','mobile'].indexOf(d.deviceMode)>=0)s.deviceMode=d.deviceMode;
+      if(['auto','baixo','medio','alto','ultra'].indexOf(d.detail)>=0)s.detail=d.detail;
     }
   }catch(e){}
   return s;
@@ -777,6 +779,120 @@ function refreshMobileQualityUI(){
   });
   refreshMobileQualityUI();
 })();
+/* ===== MODO PC / MODO MOBILE (diretor 24/12) =====
+   Automático = detector do aparelho (padrão). Escolha manual vence e
+   fica guardada. PC: alta otimizada pra GTX 970 (textura ALTA, nunca
+   4K sozinho — 4 GB de VRAM), vento/grama/folhas completos. Mobile:
+   mediano legível + meta de FPS, vento simples/perto. Densidade do
+   mundo já montado só muda ao reentrar — o resto aplica na hora. */
+function deviceModeLabel(m){
+  return m==='pc'?'MODO PC':(m==='mobile'?'MODO MOBILE':'AUTOMÁTICO ('+(PERF.mobile?'mobile':'PC')+')');
+}
+function refreshDeviceModeUI(){
+  Array.prototype.forEach.call(document.querySelectorAll('.modeChip'),function(b){
+    var on=b.getAttribute('data-mode')===SETTINGS.deviceMode;
+    b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');
+  });
+  var rec=$('modeRec');
+  if(rec)rec.textContent=SETTINGS.deviceMode==='pc'
+    ?'PC: qualidade alta otimizada, textura ALTA (4K só manual no ESC), vento e grama completos.'
+    :(SETTINGS.deviceMode==='mobile'
+      ?'Mobile: mediano legível, meta de FPS, vento simples perto do player. Sem pixelado.'
+      :'Automático: o jogo detecta o aparelho e escolhe sozinho.');
+  var el=$('escDeviceMode');
+  if(el){var v=el.querySelector('.val');if(v)v.textContent=deviceModeLabel(SETTINGS.deviceMode);}
+}
+function setDeviceMode(mode,announce){
+  if(['auto','pc','mobile'].indexOf(mode)<0)mode='auto';
+  SETTINGS.deviceMode=mode;
+  if(mode==='pc'){
+    if(SETTINGS.textureQuality==='normal')SETTINGS.textureQuality='high'; /* ALTA, nunca 4K sozinho */
+    SETTINGS.grassBend='on';SETTINGS.leaves='on';SETTINGS.wetReflect=true;
+    if(SETTINGS.parallax==='off')SETTINGS.parallax='auto';
+    if(PERF.mobile&&typeof applyMobileStep==='function')applyMobileStep(4,'manual');
+  }else if(mode==='mobile'){
+    SETTINGS.mobileQuality='auto';SETTINGS.grassBend='auto';SETTINGS.leaves='auto';
+    if(PERF.mobile&&typeof applyMobileStep==='function')
+      applyMobileStep(clamp(deviceRecommended().step,0,MOBILE_AUTO_MAX),'manual');
+  }
+  saveSettings();
+  if(typeof applyQuality==='function')applyQuality();
+  refreshDeviceModeUI();refreshMobileQualityUI();
+  if(announce&&typeof toast==='function')
+    toast('🖥️ '+deviceModeLabel(mode)+(mode==='pc'&&PERF.mobile?' ⚠️':''),
+      mode==='pc'?(PERF.mobile?'Forçado no celular: pode travar/esquentar — por sua conta e risco. Volta no MODO MOBILE se pesar.':'Alta otimizada + textura ALTA (4K só manual). Densidade vale ao reentrar.')
+      :(mode==='mobile'?'Mediano legível + meta de FPS, sem pixelado.':'Detector do aparelho mandando.'),3600);
+  return mode;
+}
+(function wireDeviceModeUI(){
+  Array.prototype.forEach.call(document.querySelectorAll('.modeChip'),function(b){
+    b.addEventListener('click',function(e){e.stopPropagation();setDeviceMode(b.getAttribute('data-mode'),true);});
+  });
+  var el=$('escDeviceMode');
+  if(el)el.addEventListener('click',function(){
+    var order=['auto','pc','mobile'];
+    setDeviceMode(order[(order.indexOf(SETTINGS.deviceMode)+1)%order.length],true);
+    if(typeof refreshEsc==='function')refreshEsc();
+  });
+  refreshDeviceModeUI();
+})();
+/* ===== DETALHAMENTO BAIXO/MÉDIO/ALTO/ULTRA (diretor 24/12) =====
+   Mesma régua nos dois aparelhos, reaproveitando qualidade/meta FPS
+   do mobile. AUTO: PC nasce ALTO otimizado, celular MÉDIO legível.
+   ULTRA sempre avisa. BAIXO continua legível, HUD sempre nítido. */
+function detailLabel(d){
+  return d==='auto'?('AUTO ('+(PERF.mobile?'MÉDIO':'ALTO')+')'):d.toUpperCase();
+}
+function refreshDetailUI(){
+  Array.prototype.forEach.call(document.querySelectorAll('.detailChip'),function(b){
+    var on=b.getAttribute('data-detail')===SETTINGS.detail;
+    b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');
+  });
+  var el=$('escDetail');
+  if(el){var v=el.querySelector('.val');if(v)v.textContent=detailLabel(SETTINGS.detail);}
+}
+function setDetail(level,announce){
+  if(['auto','baixo','medio','alto','ultra'].indexOf(level)<0)level='auto';
+  SETTINGS.detail=level;
+  if(level==='baixo'){
+    SETTINGS.textureQuality='normal';SETTINGS.grassBend='low';SETTINGS.leaves='off';
+    SETTINGS.wetReflect=false;SETTINGS.parallax='off';SETTINGS.fog='low';
+    if(PERF.mobile)setMobileQualityMode('leve',false);
+  }else if(level==='medio'){
+    SETTINGS.textureQuality='normal';SETTINGS.grassBend='auto';SETTINGS.leaves='auto';
+    SETTINGS.wetReflect=true;SETTINGS.parallax='auto';SETTINGS.fog='auto';
+    if(PERF.mobile)setMobileQualityMode('auto',false);
+  }else if(level==='alto'){
+    SETTINGS.textureQuality='high';SETTINGS.grassBend='on';SETTINGS.leaves='on';
+    SETTINGS.wetReflect=true;SETTINGS.parallax='on';SETTINGS.fog='auto';
+    if(PERF.mobile)setMobileQualityMode('alta',false);
+  }else if(level==='ultra'){
+    SETTINGS.textureQuality=PERF.mobile?'high':'4k'; /* 4K só onde cabe */
+    SETTINGS.grassBend='on';SETTINGS.leaves='on';SETTINGS.wetReflect=true;
+    SETTINGS.parallax='on';SETTINGS.fog='dense';
+    if(PERF.mobile)setMobileQualityMode('ultra',false);
+  }
+  saveSettings();
+  if(typeof applyQuality==='function')applyQuality();
+  refreshDetailUI();refreshDeviceModeUI();
+  if(announce&&typeof toast==='function')
+    toast('✨ DETALHE: '+detailLabel(level)+(level==='ultra'?' ⚠️':''),
+      level==='ultra'?'Pode travar/esquentar em qualquer aparelho — por sua conta e risco.'
+      :'Aplicado. Densidade do mundo vale ao reentrar; HUD sempre nítido.',3600);
+  return level;
+}
+(function wireDetailUI(){
+  Array.prototype.forEach.call(document.querySelectorAll('.detailChip'),function(b){
+    b.addEventListener('click',function(e){e.stopPropagation();setDetail(b.getAttribute('data-detail'),true);});
+  });
+  var el=$('escDetail');
+  if(el)el.addEventListener('click',function(){
+    var order=['auto','baixo','medio','alto','ultra'];
+    setDetail(order[(order.indexOf(SETTINGS.detail)+1)%order.length],true);
+    if(typeof refreshEsc==='function')refreshEsc();
+  });
+  refreshDetailUI();
+})();
 
 /* MODO FOTO: o detector rodou igualzinho (HW guarda a leitura real do
    aparelho), mas o teto e o nível são forçados pro ULTRA aqui — antes do
@@ -917,12 +1033,33 @@ var MAX_ANISO=Math.min(PERF.mobile?PERF.aniso:(qIndex<=1?2:(qIndex<=3?4:8)),rend
 var skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
   uniforms:{uTime:{value:0},uDay:{value:0},uSunset:{value:1},uNight:{value:0},
     uSunDir:{value:new THREE.Vector3(0.88,0.115,-0.38).normalize()},
+    uCamPos:{value:new THREE.Vector3(0,2,0)},uWind:{value:new THREE.Vector2(0.7,0.25)},
+    uCloudVol:{value:0},uCloudSteps:{value:16},
+    uCloudTex:{value:null},uResolution:{value:new THREE.Vector2(1,1)},uCloudHalf:{value:0},
     uMoonDir:{value:new THREE.Vector3(-0.55,0.62,0.45).normalize()},
-    uSunVis:{value:1},uMoonVis:{value:0},uStorm:{value:0},uFlash:{value:0}}, /* uStorm: ITEM 04, céu fechando na chuva */
+    uSunVis:{value:1},uMoonVis:{value:0},uStorm:{value:0},uFlash:{value:0},uCloudAmt:{value:0},uCover:{value:0.35}}, /* uStorm: ITEM 04, céu fechando na chuva */
   vertexShader:'varying vec3 vP; void main(){vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
   fragmentShader:'varying vec3 vP; uniform float uTime; uniform float uDay; uniform float uSunset; uniform float uNight;'+
-    'uniform vec3 uSunDir; uniform vec3 uMoonDir; uniform float uSunVis; uniform float uMoonVis; uniform float uStorm; uniform float uFlash;'+
+    'uniform vec3 uSunDir; uniform vec3 uMoonDir; uniform vec3 uCamPos; uniform vec2 uWind; uniform float uSunVis; uniform float uMoonVis; uniform float uStorm; uniform float uFlash; uniform float uCloudAmt; uniform float uCover; uniform float uCloudVol; uniform float uCloudSteps; uniform sampler2D uCloudTex; uniform vec2 uResolution; uniform float uCloudHalf;'+
     'float hash(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,45.164)))*43758.5453);}'+
+    'float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);'+
+    'return mix(mix(hash(vec3(i,1.0)),hash(vec3(i+vec2(1.0,0.0),1.0)),f.x),'+
+    'mix(hash(vec3(i+vec2(0.0,1.0),1.0)),hash(vec3(i+vec2(1.0,1.0),1.0)),f.x),f.y);}' +
+    'float fbm(vec2 p){float v=0.0,a=0.55;for(int i=0;i<4;i++){v+=a*vnoise(p);p=p*2.03+vec2(17.3,9.1);a*=0.5;}return v;}' +
+    /* nuvem volumetrica PC (diretor 24/12, 240 referencias): raymarch
+       curto numa camada de nuvens com ruido 3D, base achatada, topo
+       arredondado, auto-sombra e borda prateada/dourada pro sol */
+    'float vnoise3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);'+
+    'return mix(mix(mix(hash(i),hash(i+vec3(1.0,0.0,0.0)),f.x),mix(hash(i+vec3(0.0,1.0,0.0)),hash(i+vec3(1.0,1.0,0.0)),f.x),f.y),'+
+    'mix(mix(hash(i+vec3(0.0,0.0,1.0)),hash(i+vec3(1.0,0.0,1.0)),f.x),mix(hash(i+vec3(0.0,1.0,1.0)),hash(i+vec3(1.0,1.0,1.0)),f.x),f.y),f.z);}' +
+    'float fbm3(vec3 p){float v=0.0,a=0.55;for(int i=0;i<3;i++){v+=a*vnoise3(p);p=p*2.07+vec3(13.7,7.9,5.3);a*=0.5;}return v;}' +
+    'float cloudShape(vec3 p,float hf){'+
+    'vec3 q=vec3(p.x*0.00155+uWind.x*uTime*0.0016,hf*1.35,p.z*0.00155+uWind.y*uTime*0.0016);'+
+    'float shape=fbm3(q);'+
+    'float th=1.08-uCover*0.78;'+
+    'float dens=smoothstep(th,th+0.34,shape);'+
+    'dens*=smoothstep(0.0,0.14,hf)*(1.0-smoothstep(0.52,1.0,hf));'+ /* base chata, topo redondo */
+    'return dens;}' +
     'vec3 grad(vec3 zen,vec3 upper,vec3 mid,vec3 low,vec3 hor,float h){'+
     'return h>0.55?mix(upper,zen,smoothstep(0.55,1.0,h)):'+
     '(h>0.24?mix(mid,upper,smoothstep(0.24,0.55,h)):'+
@@ -948,6 +1085,82 @@ var skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:fa
     'c+=vec3(1.15,1.18,1.25)*smoothstep(0.99955,0.99985,md)*1.5*uMoonVis;'+    /* disco da lua */
     'vec3 cell=floor(dir*220.0); float star=step(0.9985,hash(cell))*smoothstep(0.10,0.55,h);'+
     'c+=vec3(0.85,0.9,1.0)*star*(0.10*uSunset+uNight)*(0.55+0.45*sin(uTime*2.0+hash(cell+7.0)*40.0));'+ /* estrelas */
+    /* nuvens: volumetrica raymarch no PC ALTO/ULTRA (uCloudVol>0);
+       FBM barato como ceu simplificado no mobile/BAIXO. Cirrus fino
+       alto separado nos dois. Cobertura segue o ciclo de clima. */
+    'if(uCloudAmt>0.01&&h>0.015){'+
+    'vec2 cuv=dir.xz/(h+0.22)*1.35+vec2(uTime*0.006,uTime*0.0025);'+
+    'vec3 cTop=mix(vec3(0.98,0.99,1.0),vec3(1.06,0.74,0.54),uSunset);'+
+    'vec3 cBase=mix(vec3(0.50,0.57,0.70),vec3(0.44,0.31,0.50),uSunset);'+
+    'cBase=mix(cBase,vec3(0.20,0.22,0.28),uStorm*0.75);'+ /* base escura de tempestade */
+    'float horiz=smoothstep(0.015,0.16,h);'+
+    'vec3 cloudAcc=vec3(0.0);float cloudA=0.0;'+
+    'if(uCloudVol>0.01){'+
+    '\n#ifdef CLOUD_ONLY\n'+
+    /* camada entre y=185 e y=345; raio da camera atravessa o volume */
+    'float t0=(185.0-uCamPos.y)/max(dir.y,0.02);'+
+    'float t1=(345.0-uCamPos.y)/max(dir.y,0.02);'+
+    'if(t1>t0&&t0<2600.0){'+
+    'float steps=max(uCloudSteps,4.0);'+
+    'float dt2=(t1-t0)/steps;'+
+    'float jit=hash(dir*371.9);'+
+    'vec3 acc=vec3(0.0);float accA=0.0;'+
+    'vec3 sunD=normalize(uSunDir);'+
+    'for(int i=0;i<24;i++){'+
+    'if(float(i)>=steps||accA>0.985)break;'+
+    'float tt=t0+(float(i)+jit)*dt2;'+
+    'vec3 pp=uCamPos+dir*tt;'+
+    'float hf=clamp((pp.y-185.0)/160.0,0.0,1.0);'+
+    'float dens=cloudShape(pp,hf);'+
+    'if(dens>0.003){'+
+    /* auto-sombra: densidade entre o ponto e o sol */
+    'vec3 lp=pp+sunD*46.0;'+
+    'float lhf=clamp((lp.y-185.0)/160.0,0.0,1.0);'+
+    'float shadow=exp(-cloudShape(lp,lhf)*2.6);'+
+    'vec3 col=mix(cBase,cTop,clamp(hf*1.15,0.0,1.0));'+
+    'col*=0.38+0.72*shadow;'+
+    /* por do sol tingindo por baixo: barriga laranja/rosa */
+    'col=mix(col,vec3(1.02,0.52,0.34),(1.0-hf)*uSunset*0.55*shadow);'+
+    /* silver lining: borda fina virada pro sol acende */
+    'float silver=pow(sd,5.0)*(1.0-dens)*shadow;'+
+    'col+=vec3(1.0,0.66,0.38)*silver*(0.30+0.95*uSunset)*uSunVis;'+
+    'col*=0.16+0.84*(uDay+uSunset);'+
+    'col*=1.0-uStorm*0.38;'+
+    'float a=1.0-exp(-dens*dt2*0.030);'+
+    'acc+=(1.0-accA)*a*col;accA+=(1.0-accA)*a;'+
+    '}}'+
+    'cloudAcc=acc/max(accA,0.001);cloudA=clamp(accA,0.0,1.0)*horiz*uCloudVol;'+
+    '}'+
+    '\n#else\n'+
+    'if(uCloudHalf>0.5){vec4 ct=texture2D(uCloudTex,gl_FragCoord.xy/uResolution);'+
+    'c=mix(c,ct.rgb,ct.a);}'+
+    'else{'+
+    'float dens2=fbm(cuv);'+
+    'float cov=smoothstep(1.02-uCover*0.85,1.28-uCover*0.85,dens2);'+
+    'float shade=fbm(cuv*1.7+3.7);'+
+    'vec3 cCol=mix(cBase,cTop,clamp(shade*1.25-0.12,0.0,1.0));'+
+    'cCol*=0.25+0.75*(uDay+uSunset);'+
+    'float silver2=pow(sd,6.0)*smoothstep(0.25,0.75,cov)*(1.0-cov);'+
+    'cCol+=vec3(1.0,0.62,0.34)*silver2*(0.35+0.85*uSunset)*uSunVis;'+
+    'c=mix(c,cCol,cov*horiz*uCloudAmt*(0.35+0.65*(uDay+uSunset)));}'+
+    '\n#endif\n'+
+    '}else{'+
+    'float dens2=fbm(cuv);'+
+    'float cov=smoothstep(1.02-uCover*0.85,1.28-uCover*0.85,dens2);'+
+    'float shade=fbm(cuv*1.7+3.7);'+
+    'vec3 cCol=mix(cBase,cTop,clamp(shade*1.25-0.12,0.0,1.0));'+
+    'cCol*=0.25+0.75*(uDay+uSunset);'+
+    'float silver2=pow(sd,6.0)*smoothstep(0.25,0.75,cov)*(1.0-cov);'+
+    'cCol+=vec3(1.0,0.62,0.34)*silver2*(0.35+0.85*uSunset)*uSunVis;'+
+    'c=mix(c,cCol,cov*horiz*uCloudAmt*(0.35+0.65*(uDay+uSunset)));'+
+    '}'+
+    '\n#ifdef CLOUD_ONLY\n'+
+    'gl_FragColor=vec4(cloudAcc,cloudA);return;'+
+    '\n#endif\n'+
+    'float cir=fbm(vec2(cuv.x*0.7,cuv.y*3.4)+7.0);'+
+    'float cirA=smoothstep(0.62,0.92,cir)*smoothstep(0.25,0.6,h)*0.20*uCloudAmt*(uDay+uSunset*0.7);'+
+    'c=mix(c,mix(vec3(1.0),vec3(1.0,0.72,0.62),uSunset),cirA);'+
+    '}'+
     'vec3 stormC=mix(vec3(0.16,0.18,0.23),vec3(0.34,0.37,0.43),smoothstep(-0.05,0.65,h));'+ /* nuvem pesada */
     'stormC*=0.35+0.65*(uDay+uSunset*0.7);'+
     'c=mix(c,stormC,uStorm*0.88);'+
@@ -956,6 +1169,16 @@ var skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:fa
     'gl_FragColor=vec4(c,1.0);}'});
 var skyDome=new THREE.Mesh(new THREE.SphereGeometry(1500,PERF.weak?16:24,PERF.weak?10:16),skyMat);
 scene.add(skyDome);
+/* passe da nuvem volumetrica em MEIA resolucao: mesmo domo/shader com
+   CLOUD_ONLY renderiza so a camada de nuvens num RT metade do buffer;
+   o ceu principal compoe a textura. Uniforms compartilhados. */
+var cloudMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,depthTest:false,fog:false,
+  uniforms:skyMat.uniforms,defines:{CLOUD_ONLY:1},
+  vertexShader:skyMat.vertexShader,fragmentShader:skyMat.fragmentShader});
+var cloudScene=new THREE.Scene();
+var cloudDome=new THREE.Mesh(new THREE.SphereGeometry(1500,24,16),cloudMat);
+cloudDome.frustumCulled=false;cloudScene.add(cloudDome);
+var cloudRT=null;
 
 /* sun + glow sprite */
 function glowTexture(inner,outer){

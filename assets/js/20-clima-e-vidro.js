@@ -312,9 +312,15 @@ function shardSurface(x,z){
   if(inSandLand(x,z))return{y:gy+0.03,bounce:0.10,grass:false};
   return{y:gy+0.17,bounce:0.13,grass:true}; /* gramado/relva: sobre os tufos */
 }
+function shardMobileMode(){
+  return (typeof SETTINGS!=='undefined'&&SETTINGS.deviceMode==='mobile')||
+    ((typeof SETTINGS==='undefined'||SETTINGS.deviceMode==='auto')&&PERF.mobile);
+}
 function shardSpawn(car,def,scale){
   shardInit();
-  var n=Math.max(3,Math.round((PERF.weak?16:(PERF.mid?26:44))*(scale||1)));
+  /* mobile simplificado: menos cacos, vida curta, sem quique — mas
+     assenta no chão de verdade e croca ao pisar (diretor 24/12) */
+  var n=Math.max(3,Math.round((shardMobileMode()?(PERF.weak?9:14):(PERF.weak?16:(PERF.mid?26:44)))*(scale||1)));
   var c=def.corners;
   var carVelX=Math.sin(car.heading)*(car.speed||0),carVelZ=Math.cos(car.heading)*(car.speed||0);
   car.mesh.updateWorldMatrix(true,false);
@@ -360,7 +366,8 @@ function updateShards(dt){
     if(!s.active)continue;
     s.age+=dt;
     var far=dist2d(s.x,s.z,px,pz)>95;
-    if(s.age>52||far&&s.rest){
+    var life=shardMobileMode()?14:52;
+    if(s.age>life||far&&s.rest){
       s.active=false;s.mesh.visible=false;continue;
     }
     if(!s.rest){
@@ -369,14 +376,16 @@ function updateShards(dt){
       s.rx+=s.vrx*dt;s.rz+=s.vrz*dt;
       /* superfície onde ele ESTÁ caindo agora (não onde nasceu): em
          ladeira/borda de calçada o repouso acompanha o chão real */
-      if(s.vy<0&&s.y<s.gy+0.55){
+      if(s.vy<0&&(shardMobileMode()||s.y<s.gy+0.55)){
+        /* mobile recalcula a superfície todo frame: nunca atravessa
+           piso/calçada/grama/asfalto, mesmo com FPS baixo */
         var surf2=shardSurface(s.x,s.z);
         s.gy=surf2.y+(surf2.grass?(s.grassOff||0):0);s.bounce=surf2.bounce;
       }
       if(s.y<=s.gy){
         s.y=s.gy;
         var impact=Math.abs(s.vy);
-        if(impact>1.25){ /* quique: asfalto devolve, grama/areia amortece */
+        if(impact>1.25&&!shardMobileMode()){ /* quique (PC): asfalto devolve, grama amortece */
           s.vy=impact*(s.bounce===undefined?0.34:s.bounce);
           var fr=s.bounce>0.25?0.62:0.38;
           s.vx*=fr;s.vz*=fr;s.vrx*=0.5;s.vrz*=0.5;
@@ -391,8 +400,8 @@ function updateShards(dt){
       }
       s.mesh.position.set(s.x,s.y,s.z);
       s.mesh.rotation.set(s.rx,s.ry,s.rz);
-    }else if(s.age>47){ /* some encolhendo, sem pop */
-      var k=Math.max(0.001,(52-s.age)/5);
+    }else if(s.age>life-5){ /* some encolhendo, sem pop */
+      var k=Math.max(0.001,(life-s.age)/5);
       s.mesh.scale.setScalar(s.scale*k);
     }
   }
@@ -631,7 +640,37 @@ var _wetPlane=new THREE.Plane(),_wetNormal=new THREE.Vector3(0,1,0),
     _wetPoint=new THREE.Vector3(),_wetView=new THREE.Vector3(),
     _wetLook=new THREE.Vector3(),_wetTarget=new THREE.Vector3(),
     _wetClip=new THREE.Vector4(),_wetQ=new THREE.Vector4();
+/* nuvem volumetrica em meia resolucao: renderiza so a camada num RT
+   metade do buffer de desenho e o ceu compoe a textura (GTX 970) */
+var _cloudSize=null;
+function renderCloudHalf(){
+  if(typeof cloudScene==='undefined'||!skyMat.uniforms.uCloudVol)return;
+  if(skyMat.uniforms.uCloudVol.value<=0.01){
+    if(skyMat.uniforms.uCloudHalf)skyMat.uniforms.uCloudHalf.value=0;
+    return;
+  }
+  if(!_cloudSize)_cloudSize=new THREE.Vector2();
+  renderer.getDrawingBufferSize(_cloudSize);
+  var hw=Math.max(2,Math.floor(_cloudSize.x/2)),hh=Math.max(2,Math.floor(_cloudSize.y/2));
+  if(!cloudRT){
+    cloudRT=new THREE.WebGLRenderTarget(hw,hh,{type:THREE.HalfFloatType,
+      minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:false});
+  }else if(cloudRT.width!==hw||cloudRT.height!==hh)cloudRT.setSize(hw,hh);
+  skyMat.uniforms.uResolution.value.set(_cloudSize.x,_cloudSize.y);
+  skyMat.uniforms.uCloudTex.value=cloudRT.texture;
+  if(skyMat.uniforms.uCamPos)skyMat.uniforms.uCamPos.value.copy(camera.position);
+  cloudDome.position.copy(camera.position);
+  var prevRT=renderer.getRenderTarget();
+  var prevShadow=renderer.shadowMap.autoUpdate;
+  renderer.shadowMap.autoUpdate=false;
+  renderer.setRenderTarget(cloudRT);
+  renderer.render(cloudScene,camera);
+  renderer.setRenderTarget(prevRT);
+  renderer.shadowMap.autoUpdate=prevShadow;
+  skyMat.uniforms.uCloudHalf.value=1;
+}
 function weatherBeforeRender(){
+  renderCloudHalf();
   if(WET.level<0.04||!wetReflectEnabled()||!P.started||CUT.active||SAD.active)return;
   wetInit();
   /* meia resolução já é o RT; em aparelho médio, um quadro sim outro não */
@@ -771,7 +810,9 @@ function weatherStep(dt,active,time){
   WEATHER.rainTarget=active?tg.rain:0;
   var tt=(typeof time==='number'&&isFinite(time))?time:0;
   /* rajada: vento médio da fase + respiração lenta, sem tremer a cena */
-  WEATHER.gust=clamp(WEATHER.wind*(0.76+0.16*Math.sin(tt*0.37)+0.10*Math.sin(tt*1.13+1.7)),0,1.15);
+  WEATHER.gust=clamp(WEATHER.wind*(0.76+0.16*Math.sin(tt*0.37)+0.10*Math.sin(tt*1.13+1.7))
+    +Math.pow(Math.max(0,Math.sin(tt*0.11)+Math.sin(tt*0.043+2.0)-1.25),2)*0.85,0,1.25);
+  /* rajada ocasional: de vez em quando o vento bate, verga copa/grama e acalma */
   WEATHER.angle+=dt*(0.008+WEATHER.wind*0.018);
   WEATHER.windX=Math.cos(WEATHER.angle)*(1.1+7.2*WEATHER.gust);
   WEATHER.windZ=Math.sin(WEATHER.angle)*(0.55+4.6*WEATHER.gust);
@@ -895,6 +936,15 @@ function rainStrikeBolt(){
   RAIN.flashT=0;
   RAIN.thunderQueue.push({delay:dist/343*0.55,vol:0.25+near*0.75,rate:rand(0.85,1.05)});
 }
+/* regra da nuvem volumetrica: PC ALTO/ULTRA raymarch cheio, MEDIO
+   passos reduzidos, BAIXO/mobile ceu simplificado (vol=0) */
+function cloudVolForMode(det,pcMode,isMobile){
+  if(!pcMode||det==='baixo')return{vol:0,steps:0};
+  if(det==='ultra')return{vol:1,steps:isMobile?16:22};
+  if(det==='alto')return{vol:1,steps:isMobile?13:17};
+  if(det==='medio')return{vol:0.75,steps:10};
+  return{vol:0.92,steps:15}; /* AUTO no PC = ALTO otimizado GTX 970 */
+}
 function updateRain(dt){
   /* ITEM 06 manda na frente do tempo; ITEM 04 executa a precipitação.
      Chuva Ligada/Desligada (ESC antigo) só força/segura a água — nuvem,
@@ -918,6 +968,26 @@ function updateRain(dt){
      Chuva forçada no ESC também fecha o céu, mesmo em fase limpa. */
   var storm=clamp(Math.max(WEATHER.cloud*0.62,WEATHER.storm*0.92,RAIN.intensity*0.92),0,1);
   if(skyMat.uniforms&&skyMat.uniforms.uStorm)skyMat.uniforms.uStorm.value=storm*0.92;
+  /* nuvem volumétrica (diretor 24/12): MODO PC + ALTO/ULTRA liga o
+     raymarch; MÉDIO reduz passos; BAIXO e MODO MOBILE ficam no céu
+     simplificado bonito. Forçar PC no celular liga por conta e risco
+     (passos contidos pra não matar o aparelho). Cobertura e vento
+     seguem o ciclo de clima — o mesmo vento das árvores. */
+  if(skyMat.uniforms&&skyMat.uniforms.uCloudAmt){
+    var det=(typeof SETTINGS!=='undefined'&&SETTINGS.detail)||'auto';
+    var forcedPc=typeof SETTINGS!=='undefined'&&SETTINGS.deviceMode==='pc';
+    var pcMode=forcedPc||
+      ((typeof SETTINGS==='undefined'||SETTINGS.deviceMode==='auto')&&!PERF.mobile);
+    skyMat.uniforms.uCloudAmt.value=det==='baixo'?0:
+      (det==='medio'?0.45:((det==='alto'||det==='ultra')?1:(pcMode?0.9:0.35)));
+    skyMat.uniforms.uCover.value=clamp(0.22+WEATHER.cloud*0.85,0.15,1);
+    var cv=cloudVolForMode(det,pcMode,PERF.mobile),vol=cv.vol,steps=cv.steps;
+    if(skyMat.uniforms.uCloudVol)skyMat.uniforms.uCloudVol.value=vol;
+    if(skyMat.uniforms.uCloudSteps)skyMat.uniforms.uCloudSteps.value=steps;
+    if(skyMat.uniforms.uWind)skyMat.uniforms.uWind.value.set(WEATHER.windX,WEATHER.windZ);
+    if(skyMat.uniforms.uCamPos&&typeof camera!=='undefined')
+      skyMat.uniforms.uCamPos.value.copy(camera.position);
+  }
   sunLight.intensity*=1-clamp(WEATHER.cloud*0.38+WEATHER.storm*0.38+RAIN.intensity*0.18,0,0.74);
   hemiLight.intensity*=1-clamp(WEATHER.cloud*0.18+WEATHER.storm*0.22+RAIN.intensity*0.08,0,0.42);
   if(scene.fog&&storm>0.01){

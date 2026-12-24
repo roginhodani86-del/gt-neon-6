@@ -141,6 +141,17 @@ var grassActorUniform={value:Array.from({length:GRASS_ACTOR_MAX},function(){retu
 var grassActorDirUniform={value:Array.from({length:GRASS_ACTOR_MAX},function(){return new THREE.Vector4(0,1,0,0);})};
 var grassPlayerUniform={value:new THREE.Vector4(0,0,62,0)};
 var grassWindUniform={value:new THREE.Vector4(0.7,0.7,0.25,0)};
+function distMansionPath(x,z){
+  var pts=[[-185,114.8],[-184.6,121],[-185.4,128],[-188,138],[-195,149]],best=1e9;
+  for(var i=0;i<pts.length-1;i++){
+    var ax=pts[i][0],az=pts[i][1],bx=pts[i+1][0],bz=pts[i+1][1];
+    var dx=bx-ax,dz=bz-az,L=dx*dx+dz*dz;
+    var t=L?clamp(((x-ax)*dx+(z-az)*dz)/L,0,1):0;
+    var px=ax+dx*t,pz=az+dz*t;
+    best=Math.min(best,Math.hypot(x-px,z-pz));
+  }
+  return best;
+}
 (function buildGrass(){
   var bladeTex=canvasTex(256,256,function(g){
     g.clearRect(0,0,256,256);
@@ -270,8 +281,14 @@ var grassWindUniform={value:new THREE.Vector4(0.7,0.7,0.25,0)};
     }else{x=rand(-448,448);z=rand(-228,228);}
     if(!pointInPoly(x,z,MAP_LIMIT)||isWater(x,z))continue;
     var city=inCity(x,z),sand=inSandLand(x,z);
-    if(city){ /* na cidade so nos canteiros da praca */
-      if(x<-2||x>32||z<3||z>31||dist2d(x,z,15,17)<7.6||onGridRoad(x,z))continue;
+    if(city){ /* na cidade: canteiros da praça E gramado da mansão (spawn).
+       Antes o gramado inicial ficava fora dos tufos — só a textura plana
+       do chão, então a grama do começo nunca dobrava (item 9) */
+      var plazaBed=!(x<-2||x>32||z<3||z>31||dist2d(x,z,15,17)<7.6||onGridRoad(x,z));
+      var mansionLawn=x>-224&&x<-146&&z>94&&z<142&&
+        !(x>-199&&x<-171&&z>98&&z<116)&& /* fora da casa */
+        distMansionPath(x,z)>2.7&&!onGridRoad(x,z); /* fora do caminho da porta */
+      if(!plazaBed&&!mansionLawn)continue;
     }
     if(sand){ /* na peninsula so no gramado da baia, nunca na areia da praia */
       var lawnSide=distPolyEdge(x,z,SEA_POLY)-distPolyEdge(x,z,BAY_POLY);
@@ -696,10 +713,17 @@ function registerTreeCrown(x,y,z,r,kind){
 /* ITEM 10 — balanço lê o vento do ciclo de clima (item 6): limpo balança
    manso, chuva puxa, tempestade verga a copa na direção do vento. */
 function windify(mat,amp,y0,y1,key){
+  /* visibilidade do balanço (diretor): amplitude por aparelho — PC mais
+     presente, celular visível mas menor; pinheiro quase nada */
+  var ampK=((typeof SETTINGS!=='undefined'&&SETTINGS.deviceMode==='mobile')||((typeof SETTINGS==='undefined'||SETTINGS.deviceMode==='auto')&&typeof PERF!=='undefined'&&PERF.mobile))?1.55:2.15;
+  if(key==='pine')ampK*=0.55;
+  if(key==='bush')ampK*=0.8;
+  amp=amp*ampK;
   mat.onBeforeCompile=function(shader){
     shader.uniforms.uGrassTime=grassTimeUniform;
     shader.uniforms.uGrassWind=grassWindUniform;
-    shader.vertexShader=('uniform float uGrassTime;\nuniform vec4 uGrassWind;\n')+
+    shader.uniforms.uGrassPlayer=grassPlayerUniform;
+    shader.vertexShader=('uniform float uGrassTime;\nuniform vec4 uGrassWind;\nuniform vec4 uGrassPlayer;\n')+
       shader.vertexShader.replace(
       '#include <begin_vertex>',
       '#include <begin_vertex>\n#ifdef USE_INSTANCING\n'+
@@ -710,7 +734,10 @@ function windify(mat,amp,y0,y1,key){
       'vec2 vSway=vec2(sin(uGrassTime*1.25*vFreq+vPhase),'+
         'cos(uGrassTime*1.02*vFreq+vPhase*1.31)*0.62)*'+amp.toFixed(3)+'*vWind;\n'+
       'vec2 vLean=uGrassWind.xy*'+(amp*1.35).toFixed(3)+'*uGrassWind.z;\n'+
-      'vec2 vWorld=(vSway+vLean)*vBend;\n'+
+      /* longe do player o balanço cai (LOD barato, só no shader) */
+      'float vDist=distance(instanceMatrix[3].xz,uGrassPlayer.xy);\n'+
+      'float vNear=mix(0.30,1.0,1.0-smoothstep(55.0,120.0,vDist));\n'+
+      'vec2 vWorld=(vSway+vLean)*vBend*vNear;\n'+
       /* empurrão é no mundo: desfaz rotação/escala da instância */
       'vec3 vIx=instanceMatrix[0].xyz;vec3 vIz=instanceMatrix[2].xyz;\n'+
       'transformed.x+=dot(vWorld,normalize(vIx.xz))/max(length(vIx),0.001);\n'+

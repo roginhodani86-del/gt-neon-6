@@ -205,7 +205,12 @@ function expSign(x,z,rotY,w,h,lines,bg,fg,y){
   });
   worldGroup.add(grp);
   lodRegister(grp,{x:x,z:z,near:330,hideOnly:true});
-  colliders.push({x:x,z:z,hw:0.5,hd:0.5});
+  /* colisor nos POSTES da placa (antes era um bloco invisível no centro
+     e dava pra atravessar os postes) */
+  [-w/2+0.5,w/2-0.5].forEach(function(off){
+    var pp=expLocal(x,z,off,0,rotY);
+    colliders.push({x:pp[0],z:pp[1],hw:0.28,hd:0.28});
+  });
   return grp;
 }
 /* árvores/palmeiras/postes instanciados (1 desenho pra centenas) */
@@ -461,13 +466,14 @@ function expHouse(parts,glow,x,z,rot,w,d,h,wall,roof,opts){
     var pp=expLocal(x,z,-w/2-4.6,-1,rot);
     expBox(parts,7,0.5,5,pp[0],gy+0.25,pp[1],0xe8f2f8,rot);
     expBox(glow,6.2,0.56,4.2,pp[0],gy+0.28,pp[1],0x22b8e8,rot);
-    colliders.push({x:gp[0],z:gp[1],hw:3.4,hd:d*0.44});
+    colliders.push({x:gp[0],z:gp[1],hw:3.4,hd:d*0.44,rot:rot}); /* garagem girada junto */
   }
   if(opts.poor){
     /* puxadinho de tábua + caixa d'água + entulho do lado */
     var ax=expLocal(x,z,w/2+1.5,-0.5,rot);
     expBox(parts,2.8,h*0.62,3.4,ax[0],gy+h*0.31,ax[1],pick([0x9a7a58,0x8a6a4a,0xa88a68]),rot);
     expBox(parts,3.2,0.16,3.8,ax[0],gy+h*0.62+0.2,ax[1],0x7a7d84,rot);
+    colliders.push({x:ax[0],z:ax[1],hw:1.5,hd:1.8,rot:rot}); /* puxadinho sólido */
     var tx=expLocal(x,z,-w/2-1.2,-d/2+1,rot);
     expCyl(parts,0.85,0.85,1.1,tx[0],gy+h+0.4,tx[1],0x2a6ad8,12);
     for(var t2=0;t2<3;t2++){
@@ -476,7 +482,7 @@ function expHouse(parts,glow,x,z,rot,w,d,h,wall,roof,opts){
         pick([0x6a6a72,0x8a7a5c,0x4a4a52,0x9a8a72]),rand(0,3));
     }
   }
-  colliders.push({x:x,z:z,hw:w/2+0.2,hd:d/2+0.2});
+  colliders.push({x:x,z:z,hw:w/2+0.2,hd:d/2+0.2,rot:rot}); /* casa girada: colisor gira junto */
   var blob=makeBlob(w+5,d+5,0.42);
   blob.position.set(x,gy+0.06,z);blob.rotation.z=rot;
   worldGroup.add(blob);
@@ -510,7 +516,7 @@ function expBench(parts,x,z,rot){
     var lp=expLocal(x,z,off,0,rot);
     expBox(parts,0.14,0.55,0.55,lp[0],gy+0.28,lp[1],0x3a3f52,rot);
   });
-  colliders.push({x:x,z:z,hw:1.1,hd:0.5});
+  colliders.push({x:x,z:z,hw:1.1,hd:0.5,rot:rot});
 }
 
 /* ================= Parque do Passeio (conector) ================= */
@@ -595,6 +601,7 @@ var VILA_HOUSES=0;
         expBox(parts,0.14,1.15,0.14,fx,groundHeight(fx,fz)+0.55,fz,0x8a6a48,rand(-0.12,0.12));
       }
       expBox(parts,17,0.12,0.1,sp.x,groundHeight(sp.x,sp.z)+0.95,sp.z+side*(d/2+7.5),0x9a7a54,0);
+      colliders.push({x:sp.x,z:sp.z+side*(d/2+7.5),hw:8.5,hd:0.35}); /* cerca da vila sólida */
     }
   });
   /* vendinha, caixa d'água da vila e campinho de terra */
@@ -647,6 +654,8 @@ var VILA_HOUSES=0;
     /* jardim: cerca-viva, flores e palmeiras */
     var side=sp.rot>1?-1:1;
     expBox(parts,20,1.05,1.1,sp.x,groundHeight(sp.x,sp.z)+0.55,sp.z+side*11.5,0x1e7a44,0);
+    colliders.push({x:sp.x-5.5,z:sp.z+side*11.5,hw:4.5,hd:0.6});
+    colliders.push({x:sp.x+5.5,z:sp.z+side*11.5,hw:4.5,hd:0.6}); /* cerca-viva do jardim, vão no meio */
     for(var f3=0;f3<7;f3++)
       expBox(glow,0.5,0.5,0.5,sp.x-9+f3*3,groundHeight(sp.x,sp.z)+0.75,sp.z+side*10.6,
         pick([0xff5a9e,0xffd23e,0xffffff,0xff8ac2]),rand(0,3));
@@ -1147,8 +1156,8 @@ function updateFootCops(dt){
     var loop=[[cx-rx,cz-rz],[cx+rx,cz-rz],[cx+rx,cz+rz],[cx-rx,cz+rz]];
     for(var i=0;i<n;i++){
       var start=loop[i%4];
-      var car=addCar(pick(['sedan','sedan','taxi','pickup','sport','moto','moto','food','tow']),
-        pick(carPaints),start[0]+rand(-3,3),start[1]+rand(-3,3),0,'traffic');
+      var tt=pick(['sedan','sedan','sedan','pickup','pickup','taxi','sport','moto','food','tow']);
+      var car=addCar(tt,pickCarPaint(tt),start[0]+rand(-3,3),start[1]+rand(-3,3),0,'traffic');
       car.path=loop;car.pathIdx=(i+1)%4;car.cruise=rand(8.5,12.5);
     }
   }
@@ -1166,7 +1175,8 @@ function updateFootCops(dt){
   [[-820,-738,0],[-700,-835,1.57],[700,-738,0],[880,-782,3.14],
    [-55,-1165,0],[165,-1228,1.57],[-330,-1338,0],[330,-1448,3.14],
    [-40,-368,0.6],[-180,-500,2.2]].forEach(function(sp){
-    addCar(pick(['sedan','pickup','sport','moto','taxi']),pick(carPaints),sp[0],sp[1],sp[2],'parked');
+    var pt=pick(['sedan','sedan','pickup','pickup','sport','moto','taxi']);
+    addCar(pt,pickCarPaint(pt),sp[0],sp[1],sp[2],'parked');
   });
   /* moradores passeando */
   var homes=[

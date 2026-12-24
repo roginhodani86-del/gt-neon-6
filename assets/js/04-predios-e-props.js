@@ -620,7 +620,7 @@ for(var u=0;u<16;u+=(PERF.weak?2:1)){
   function bench(x,z,rot){
     if(!landOK(x,z)&&dist2d(x,z,PLAZA.x,PLAZA.z)>20)return;
     benchData.push({x:x,y:groundHeight(x,z),z:z,rot:rot,s:1});
-    colliders.push({x:x,z:z,hw:1.05,hd:0.5});
+    colliders.push({x:x,z:z,hw:1.05,hd:0.5,rot:rot}); /* banco girado */
   }
   function shadeTree(x,z,s){
     if(!landOK(x,z))return;
@@ -671,23 +671,33 @@ for(var u=0;u<16;u+=(PERF.weak?2:1)){
     }
   });
   /* ---- parque da mansão/ponte: preenche a relva vazia do primeiro plano ---- */
-  ribbonMesh([[-185,115],[-184,126],[-188,138],[-195,149]],3.6,matPathFade,0.07,function(x,z){return groundHeight(x,z);},false,true).renderOrder=1;
   ribbonMesh([[-195,149],[-207,129],[-215,106]],3.2,matPathFade,0.07,function(x,z){return groundHeight(x,z);},false,true).renderOrder=1;
   [[-198,140],[-191,154],[-210,120],[-218,98]].forEach(function(bp){bench(bp[0],bp[1],Math.atan2(1,0.35));});
   [[-202,146],[-196,132],[-212,112],[-220,88],[-176,124],[-168,136]].forEach(function(tp){shadeTree(tp[0],tp[1],rand(1,1.4));});
   [[-190,132],[-201,143],[-211,116]].forEach(function(lp){if(landOK(lp[0],lp[1]))lamp(lp[0],lp[1],-0.6);});
   palm(-180,142,1.1);palm(-206,136,1.0);
   lawnPatch(MANSION.x,123,46,21,0);          /* gramado da frente da mansao */
+  /* caminho da porta: pedra clara com borda escura definida, POR CIMA do
+     gramado — antes era faixa com fade desenhada antes da grama e os dois
+     fundiam (grama invadindo o caminhozinho da frente) */
+  var matPathStone=new THREE.MeshStandardMaterial({map:pathTex,color:0xe8dcc0,roughness:.85,
+    polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
+  var matPathEdge=new THREE.MeshStandardMaterial({color:0x5a4a3a,roughness:1,
+    polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+  var mansionPathPts=[[-185,114.8],[-184.6,121],[-185.4,128],[-188,138],[-195,149]];
+  ribbonMesh(mansionPathPts,4.5,matPathEdge,0.075,function(x,z){return groundHeight(x,z);},false,false).renderOrder=2;
+  ribbonMesh(mansionPathPts,3.7,matPathStone,0.095,function(x,z){return groundHeight(x,z);},false,false).renderOrder=3;
   lawnPatch(-208,127,54,46,0.35);            /* parque oeste */
   [[-197.5,131.5,17,0],[-172.5,131.5,17,0],[-207.5,122,17,1],[-162.5,122,17,1]].forEach(function(hg){
     var hedge=box(hg[3]?0.95:hg[2],0.85,hg[3]?hg[2]:0.95,matHedge,hg[0],groundHeight(hg[0],hg[1])+0.42,hg[1]);
     hedge.castShadow=true;
     var hedgeTop=box(hg[3]?0.7:hg[2]-0.4,0.34,hg[3]?hg[2]-0.4:0.7,matHedge,hg[0],groundHeight(hg[0],hg[1])+0.98,hg[1]);
     hedgeTop.castShadow=true;
+    colliders.push({x:hg[0],z:hg[1],hw:hg[3]?0.55:hg[2]/2,hd:hg[3]?hg[2]/2:0.55}); /* cerca viva sólida */
   });
   for(var mf=0;mf<(PERF.weak?24:(PERF.mid?42:70));mf++){
     var mfx=MANSION.x+rand(-21,21),mfz=rand(115,131);
-    if(Math.abs(mfx-MANSION.x)<2.6||distHighways(mfx,mfz)<4)continue;
+    if(distMansionPath(mfx,mfz)<2.8||distHighways(mfx,mfz)<4)continue; /* flor fora do caminho */
     flowerData.push({x:mfx,y:groundHeight(mfx,mfz)+0.06,z:mfz,s:rand(0.7,1.2),
       col:pick([0xff2e88,0xffd23e,0xff7ab8,0xffffff,0xb04dff])});
   }
@@ -931,9 +941,14 @@ function boat(x,z,color){
   var g=new THREE.Group();g.position.set(x,0,z);
   var hull=new THREE.Mesh(new THREE.CylinderGeometry(1.5,0.7,7,6),new THREE.MeshStandardMaterial({color:color,roughness:.5,flatShading:true}));
   hull.rotation.z=Math.PI/2;hull.scale.set(1,1,0.55);hull.position.y=0.2;hull.castShadow=true;g.add(hull);
-  box(6.4,0.3,1.72,new THREE.MeshStandardMaterial({color:0xffffff,roughness:.45,envMapIntensity:.7}),0,0.62,0,g).castShadow=false;
-  box(2.2,1,1.7,new THREE.MeshStandardMaterial({color:0xffffff,roughness:.5,envMapIntensity:.6}),-0.4,1,0,g);
+  box(6.4,0.3,1.72,new THREE.MeshStandardMaterial({color:0xffffff,roughness:.35,envMapIntensity:.9}),0,0.62,0,g).castShadow=false;
+  box(6.5,0.16,1.78,new THREE.MeshStandardMaterial({color:color,roughness:.3,metalness:.2,envMapIntensity:1}),0,0.42,0,g).castShadow=false; /* faixa viva no casco */
+  box(2.2,1,1.7,new THREE.MeshStandardMaterial({color:0xffffff,roughness:.4,envMapIntensity:.8}),-0.4,1,0,g);
   box(2.24,0.42,1.74,matGlass,-0.4,1.22,0,g).castShadow=false;
+  [-0.8,0.8].forEach(function(rz){ /* guarda-mancebo cromado da proa */
+    var rail=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,2.6,6),stdMat(0xd8e2f0,.18,1));
+    rail.rotation.z=Math.PI/2;rail.position.set(2.1,1.05,rz);g.add(rail);
+  });
   var wake=new THREE.Mesh(new THREE.PlaneGeometry(9,3.4),
     new THREE.MeshBasicMaterial({map:blobTex,color:0xdff4ff,transparent:true,opacity:0.3,depthWrite:false}));
   wake.rotation.x=-Math.PI/2;wake.position.set(-5.4,-0.55,0);wake.renderOrder=2;g.add(wake);
