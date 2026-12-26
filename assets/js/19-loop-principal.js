@@ -133,6 +133,16 @@ function frame(now){
     }
     if(!CUT.active&&!SAD.active&&typeof updateUrbanLife==='function')
       updateUrbanLife(dt,elapsed); /* itens 11-15: pássaro, gato/cachorro, guarda-chuva, conversa/celular, vitrine */
+    if(!CUT.active&&!SAD.active&&typeof updateTransitoVivo==='function')
+      updateTransitoVivo(dt,elapsed); /* itens 16-25: semáforo pedestre, buzina/xinga, desvio, moto, caminhão, ônibus, metrô, barco, holofote, K9/pregos */
+    if(!CUT.active&&!SAD.active&&typeof updateEmergenciaCombate==='function')
+      updateEmergenciaCombate(dt,elapsed); /* itens 26-30: ambulância/bombeiro, fogo, onda de choque, cápsula/furo, recuo/mira */
+    if(!CUT.active&&!SAD.active&&typeof updateCorpoECarro==='function')
+      updateCorpoECarro(dt,elapsed); /* itens 31-40: recarga, esquiva, ragdoll, ferimento, roupa molhada, pegada, rastro, suspensão, peça, farol */
+    if(!CUT.active&&!SAD.active&&typeof updateCidadeViva==='function')
+      updateCidadeViva(dt,elapsed); /* itens 41-50: locutor, celular, foto, interiores, casa, missões regionais, corrida, colecionáveis, eco 3D, streaming */
+    if(!CUT.active&&!SAD.active&&typeof updateAmbienteVivo==='function')
+      updateAmbienteVivo(dt,elapsed); /* itens 51-60: sons reais, sombra suave, GI, calor, poeira, lama, granizo, vento/lixo, placa/toldo, varal */
     if((P.started||P.dead)&&!CUT.active&&!SAD.active)updateCamera(dt,elapsed);
     if(SIDE.cam&&P.started&&!CUT.active&&!SAD.active){
       camera.position.copy(SIDE.cam.pos);
@@ -183,7 +193,9 @@ var LOAD_TIPS=[
   'Carro pegando fogo explode e mata quem tá dentro. O destroço não anda mais — só revisão na oficina ou o seguro da Lúcia.',
   'A polícia também anda a pé: policial desce da viatura, persegue e prende de perto. Q destrava o mouse pra escolher a arma.',
   'Entrar no carro escurece a tela e cai pra 320p por um instante. Otimização, sócio — sai do preto já na qualidade do monitor.',
-  'Soco no sócio tem resposta falada, com a mesma voz da cutscene. Testa pra ver, diretor.'
+  'Soco no sócio tem resposta falada, com a mesma voz da cutscene. Testa pra ver, diretor.',
+  'Ferido na rua chama ambulância; incêndio chama bombeiro. A equipe desce e resolve — ou você pega a unidade.',
+  'A mira balança com a respiração e com o passo: parado e mirando, o tiro vai onde a mira está.'
 ];
 var loadTipTimer=null;
 function showLoadTip(el,tip){
@@ -282,6 +294,7 @@ function beginPlay(mode,save){
   updatePlayerHud();
   startMission(missionIdx);
   updateTouchLabels();
+  if(typeof updateCarButton==='function')updateCarButton(); /* botão certo desde o spawn */
   updateHUD(elapsed);
   if(mode==='continue'){
     toast('BEM-VINDO DE VOLTA',chapterDone?'Capítulo 1 completo — 5 missões secundárias no mapa pra ganhar grana':'Capítulo 1 continua, sócio — secundárias 01–05 nos marcadores do mapa',4200);

@@ -40,7 +40,8 @@ function updatePeds(dt,time){
             m.position.set(rx2,groundHeight(rx2,rz2),rz2);
           }
         }
-        ped.state=ped.isCop?'cop':'flee';ped.timer=4;ped.threatX=P.x;ped.threatZ=P.z;
+        ped.state=ped.isCop?'cop':(ped._afterDown||'flee');ped._afterDown=null;
+        ped.timer=ped.state==='fight'?9:4;ped.threatX=P.x;ped.threatZ=P.z;ped.punchCd=0;
         m.rotation.x=0;m.rotation.z=0;ped.vx=0;ped.vz=0;ped.vy=0;
       }
       return;
@@ -581,7 +582,7 @@ function updatePumps(dt){
     var sw=shockwaves[i];sw.t+=dt*2.6;
     var r=1+sw.t*sw.radius;
     sw.mesh.scale.set(r,r,1);
-    sw.mesh.material.opacity=Math.max(0,0.85*(1-sw.t));
+    sw.mesh.material.opacity=Math.max(0,(sw.dust?0.4:0.85)*(1-sw.t)); /* item 28: anel de poeira mais leve que o de fogo */
     if(sw.t>=1){scene.remove(sw.mesh);sw.mesh.geometry.dispose();shockwaves.splice(i,1);}
   }
   if(boomLightT>0){boomLightT-=dt;boomLight.intensity=Math.max(0,2600*(boomLightT/0.55));

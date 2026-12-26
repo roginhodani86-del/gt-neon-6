@@ -285,7 +285,7 @@ var SETTINGS=(function(){
      do jogador (ligado por padrão; desligar volta pra otimização antiga) */
   var s={allDetailed:true,blur:true,gfx:'auto',mouseLock:true,ao:true,resolution:'auto',
     weather:'auto',rain:'auto',fog:'auto',wetReflect:true,textureQuality:'normal',parallax:'auto',
-    grassBend:'auto',leaves:'auto',rainFx:'auto',urbanLife:'auto',mobileQuality:'auto',fpsTarget:'auto',deviceMode:'auto',detail:'auto'}; /* qualidade no celular: automatico MEDIANO adaptativo e o padrao; meta de FPS no recomendado (diretor 23/12) */ /* EXPERIMENTAIS (diretor 23/12): pesado nasce no automático seguro */ /* rodada 23/12: clima (06) + textura 4K opcional DESLIGADA (07) + parallax auto (08) */
+    grassBend:'auto',leaves:'auto',rainFx:'auto',urbanLife:'auto',transitLife:'auto',emergencyLife:'auto',atmosphereLife:'auto',mobileQuality:'auto',fpsTarget:'auto',deviceMode:'auto',detail:'auto'}; /* qualidade no celular: automatico MEDIANO adaptativo e o padrao; meta de FPS no recomendado (diretor 23/12) */ /* EXPERIMENTAIS (diretor 23/12): pesado nasce no automático seguro */ /* rodada 23/12: clima (06) + textura 4K opcional DESLIGADA (07) + parallax auto (08) */
   if(PHOTO_MODE){s.allDetailed=true;return s;} /* print: tudo detalhado */
   try{
     var raw=window.localStorage&&window.localStorage.getItem('gtneon6-settings');
@@ -309,6 +309,9 @@ var SETTINGS=(function(){
       if(['auto','on','low','off'].indexOf(d.leaves)>=0)s.leaves=d.leaves;
       if(['auto','max','low','off'].indexOf(d.rainFx)>=0)s.rainFx=d.rainFx;
       if(['auto','max','off'].indexOf(d.urbanLife)>=0)s.urbanLife=d.urbanLife;
+      if(['auto','max','off'].indexOf(d.transitLife)>=0)s.transitLife=d.transitLife;
+      if(['auto','max','off'].indexOf(d.emergencyLife)>=0)s.emergencyLife=d.emergencyLife;
+      if(['auto','max','off'].indexOf(d.atmosphereLife)>=0)s.atmosphereLife=d.atmosphereLife; /* itens 51-60 */
       if(['auto','leve','mediano','alta','ultra'].indexOf(d.mobileQuality)>=0)s.mobileQuality=d.mobileQuality;
       if(d.fpsTarget==='auto'||d.fpsTarget==='free'||d.fpsTarget===30||d.fpsTarget===60)s.fpsTarget=d.fpsTarget;
       if(['auto','pc','mobile'].indexOf(d.deviceMode)>=0)s.deviceMode=d.deviceMode;

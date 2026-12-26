@@ -49,9 +49,15 @@ function refreshGraphicsEsc(){
   setVal('expGrass',SETTINGS.grassBend==='on'?'DESATIVAR':'ATIVAR');
   setVal('expLeaves',SETTINGS.leaves==='on'?'DESATIVAR':'ATIVAR');
   setVal('expUrban',SETTINGS.urbanLife==='max'?'DESATIVAR':'ATIVAR');
+  setVal('expTransit',SETTINGS.transitLife==='max'?'DESATIVAR':'ATIVAR');
+  setVal('expEmergency',SETTINGS.emergencyLife==='max'?'DESATIVAR':'ATIVAR');
+  setVal('expAtmosphere',SETTINGS.atmosphereLife==='max'?'DESATIVAR':'ATIVAR');
   [['expTexture',tier==='4k'],['expParallax',SETTINGS.parallax==='on'],
    ['expGrass',SETTINGS.grassBend==='on'],['expLeaves',SETTINGS.leaves==='on'],
-   ['expUrban',SETTINGS.urbanLife==='max']].forEach(function(p){
+   ['expUrban',SETTINGS.urbanLife==='max'],
+   ['expTransit',SETTINGS.transitLife==='max'],
+   ['expEmergency',SETTINGS.emergencyLife==='max'],
+   ['expAtmosphere',SETTINGS.atmosphereLife==='max']].forEach(function(p){
     var el=$(p[0]);if(el)el.classList.toggle('on',!!p[1]);});
 }
 (function wireTextureEsc(){
@@ -742,7 +748,16 @@ function updateFallingLeaves(dt,t){
      apply:function(on){SETTINGS.leaves=on?'on':'auto';saveSettings();refreshAll();}},
     {id:'expUrban',name:'Vida urbana no máximo',peso:'MÉDIO · CPU',
      isOn:function(){return SETTINGS.urbanLife==='max';},
-     apply:function(on){SETTINGS.urbanLife=on?'max':'auto';saveSettings();refreshAll();}}
+     apply:function(on){SETTINGS.urbanLife=on?'max':'auto';saveSettings();refreshAll();}},
+    {id:'expTransit',name:'Trânsito vivo no máximo',peso:'MÉDIO · CPU',
+     isOn:function(){return SETTINGS.transitLife==='max';},
+     apply:function(on){SETTINGS.transitLife=on?'max':'auto';saveSettings();refreshAll();}},
+    {id:'expEmergency',name:'Emergência e combate no máximo',peso:'MÉDIO · CPU/FPS',
+     isOn:function(){return SETTINGS.emergencyLife==='max';},
+     apply:function(on){SETTINGS.emergencyLife=on?'max':'auto';saveSettings();refreshAll();}},
+    {id:'expAtmosphere',name:'Ambiente vivo no máximo',peso:'MÉDIO · CPU/FPS',
+     isOn:function(){return SETTINGS.atmosphereLife==='max';},
+     apply:function(on){SETTINGS.atmosphereLife=on?'max':'auto';saveSettings();refreshAll();}}
   ];
   ITEMS.forEach(function(item){
     var btn=$(item.id);if(!btn)return;

@@ -8,7 +8,7 @@ abaixo, na mesma ordem em que o código executava no arquivo único.
 ## Como carrega
 
 Abertura em etapas (diretor 23/12, carregamento lento): o boot inline no
-fim do `index.html` baixa `assets/three.min.js` e os módulos `01`–`22` em
+fim do `index.html` baixa `assets/three.min.js` e os módulos `01`–`24` em
 paralelo (preload, prioridade baixa), mas **executa um por vez, na mesma
 ordem de sempre**, respirando entre cada etapa. O menu aparece antes dos
 sistemas pesados (toque pula a abertura; sem toque, ela termina e o menu
@@ -51,6 +51,11 @@ pré-baixar 6,4 MB na abertura.
 | 20 | `20-clima-e-vidro.js` | Rodada 23/12/2026: vidro que trinca progressivo (01), estilhaço com física + som ao pisar (02), reflexo do asfalto molhado (03), chuva/poça/respingo/trovão (04), neblina volumétrica (05) + opções no ESC; + ciclo de clima (06). Aprimorado na etapa 3 de 23/12: teia/craquelé polidos, tiro quebra lateral, painel cede antes de cair; estilhaço repousa SOBRE a grama (não some sob os tufos) com quique por superfície; faixa de reflexo alongada em 3 amostras, poça secando, `wetForceReflection(true)` força o reflexo em sessão de teste/print sem mudar o padrão; relâmpago clareia o céu (`uFlash`), trovão abafado no carro; neblina densa de madrugada/pós-chuva + ESC DENSA |
 | 21 | `21-graficos-e-vegetacao.js` | Rodada extra 23/12/2026: textura alta/4K opcional com redesenho real e estimativa de VRAM (07), parallax POM em parede/calçada/asfalto/telhado/pedra/tronco/terreno/expansão (08), grama que dobra com player/sócio/pedestre/carro + rastro (09), copas no vento do clima + folha caindo perto do player (10); **seção EXPERIMENTAIS do ESC estilo Minecraft** (nome/descrição/peso/ATIVAR-DESATIVAR com confirmação: 4K, parallax, reflexo molhado, neblina densa, chuva no máximo, grama, folhas — pesado nasce desligado/automático seguro) |
 | 22 | `22-vida-urbana.js` | Rodada 24/12/2026 itens 11–15: pombos ciscando na praça que levantam em revoada em onda e pousam de novo + rolinhas em círculo com arrulho suave (11, NADA de gaivota); cachorro farejando/abanando que late e desvia do carro + gato de rabo alto que senta, lambe a pata, mia baixinho e foge de susto (12); guarda-chuva que abre na chuva, inclina no vento e fecha quando seca, quem não tem acelera o passo (13); dupla conversando gesticulando com balãozinho (perigo encerra) e pedestre no celular de cabeça baixa (14); 8 vitrines com interior por tipo de loja, toldo, ABERTO e letreiro neon com nome nas fachadas das avenidas, brilho quente à noite e neon do café piscando (15). Quantidade de bicho pelo detector; ESC > Experimentais: Vida urbana no máximo |
+| 23 | `23-transito-vivo.js` | Rodada 25/12/2026 itens 16–25: semáforo de pedestre com boneco/mão/contagem + zebra nas 4 travessias e pedestre que espera/atravessa/apressa (16); trânsito buzina (horn.mp3 real, tom por veículo) e xinga em balão quando preso/fechado (17); motorista desvia de carro parado/pedestre/pregos conferindo o lado livre, sem lado freia (18); moto do trânsito empina em reta e corta giro no semáforo, jogador empina com Shift+acelerador e corta giro parado acelerando (19); caminhão de carga novo roubável com lona amarrada/aba tremulando ou carga aberta de caixas/barris (20); ônibus urbano com 2 pontos (abrigo/placa), porta dobrável, gente desce e sobe andando (21); metrô elevado estilo Metromover no canteiro da avenida da praça com estação e trem de 2 carros que para (22); barcos navegando em elipse com esteira em V e rastro de espuma, colisor acompanha (23); holofote do helicóptero policial trava com atraso, varre a rua quando perde o jogador, poeira no facho, forte à noite (24); cão policial K9 com condutor a partir de 3 estrelas a pé (late dog.mp3 real, morde a barra e segura) + faixa de pregos com luzinhas âmbar/cones e aviso à frente (25). ESC > Experimentais: Trânsito vivo no máximo. Nenhum som sintetizado novo |
+| 24 | `24-emergencia-e-combate.js` | Rodada extra 25/12/2026 itens 26–30 (adiantando 26/12): ambulância pra ferido/atropelado e bombeiro pra incêndio/explosão — nasce numa rua perto, sirene real (siren.mp3) com Doppler próprio, luzes, para perto sem bloquear missão, equipe desce e age (paramédico ajoelha, trata e o ferido levanta; bombeiro joga água com vapor até apagar, salva carro antes de explodir), depois vai embora e limpa; jogador pode pegar a unidade (equipe foge) (26); fogo com chama animada, fumaça subindo e escurecendo, faísca com gravidade, luz tremulando (pool de 3 no PC, 1 no mobile), marca queimada, dano/reação, propagação contida (barril explode, caixa pega fogo, carro vizinho esquenta) e extinção por combustível/chuva/água — PC ALTO/ULTRA cheio, mobile reduzido (27); explosão por cima do `explodeAt` existente: clarão, anel/coluna de poeira, destroço com quique, onda empurrando no anel externo, fogo residual — regra do carro explodindo com jogador dentro, bombas e câmera lenta intactas (28); tiro com clarão + luz curta na boca da arma, cápsula ejetando com física/quique/tinido de amostra real, furo por material preso na superfície (lataria/parede/chão, nunca flutuando), leque visual da 12 (29); recuo por arma (12 > pistola > fuzil, subida no contínuo com teto) com recuperação suave e mira balançando por respiração/passo casada com a direção do tiro — sem decidir arma em 1ª pessoa no carro, sem botão de mira novo (30). ESC > Experimentais: Emergência e combate no máximo. Nenhum som sintetizado novo |
+| 25 | `25-corpo-e-carro.js` | Rodada extra 25/12/2026 LOTE 1 itens 31–40: recarga/troca de arma animada com carregador (31), esquiva+contra no soco (32), ragdoll com peso (33), ferimento progressivo (34), roupa molha/seca (35), pegada molhada (36), rastro de pneu/burnout (37), suspensão por roda nos vizinhos (38), peça caindo com física (39), farol quebra/pisca (40). Detalhe na seção do lote 1 no fim |
+| 26 | `26-cidade-viva.js` | Rodada extra 25/12/2026 LOTE 2 itens 41–50: rádio locutor/notícia do crime (41), celular do jogo sem pausar (42), modo foto filtro/pose/PNG (43), interiores loja/posto/garagem (44), casa comprável Vista Alta (45), missão por região (46), corrida de rua com apostas (47), 25 colecionáveis (48), som 3D com eco (49), mundo contínuo/streaming (50). Detalhe na seção do lote 2 no fim |
+| 27 | `27-ambiente-vivo.js` | Rodada 26/12/2026 itens 51–60: pacote de 29 sons reais novos e específicos em `assets/sfx/` (Wikimedia Commons, licenças no cabeçalho do módulo; item 51 que substituiu o ray tracing) com gatilho no mundo (passo terra/píer/lama, moeda/caixa, galo/grilo/sapo/pássaro, sino, metrô, fogo, lata, placa, varal, granizo, vento) + ciclista da orla com campainha; sombra suave em tudo (PCFSoft, penumbra, recebe/projeta por tamanho, caixa justa no PC, celular mantém degrau); iluminação global aproximada por rebote do chão/céu/neon; névoa de calor no asfalto ao meio-dia seco; poeira na terra seca; lama que gruda/espirra/deixa rastro/suja lateral e lava na água; granizo em tempestade com quique, mancha que derrete e pedestre correndo; lixo/folha/lata no vento; toldo/plaquinha das vitrines e placas penduradas balançando/rangendo; varal das 21 casas da Vila Seca com fio cedendo e roupa ondulando (pesada na chuva). ESC > Experimentais: Ambiente vivo no máximo. Nenhum som sintetizado novo |
 
 ## Sons novos da rodada 23/12/2026 (reais, fonte livre)
 
@@ -185,3 +190,169 @@ Baixados do Wikimedia Commons, arquivos locais em `assets/`:
     até o módulo 01 carregar (agora têm fiação antecipada igual à
     qualidade/meta). Visual no aparelho (nuvem, vento, grama, botões em
     retrato/paisagem) só o teste do diretor confirma.
+
+## Correção urgente — noite de 24/12/2026 (teste do diretor REPROVOU)
+
+O diretor testou no aparelho e reprovou três coisas que o teste de
+lógica tinha dado como prontas. Registrado sem enfeite: **não estava
+pronto**. Causas achadas e correções:
+
+1. **Botão ENTRAR sumia**: a visibilidade dependia de classe `.show`
+   num CSS externo + raio curto de 5,6 m até o centro do carro
+   (viatura excluída sempre, veículo grande longe do centro) + o loop
+   principal chegar até a atualização da interface. Agora estado
+   único `carEnterState/updateCarButton` (módulo 09): raio de 5,5 m
+   até a **carroceria**, qualquer carro parado/dirigível (viatura
+   parada dá pra tomar, policial desce), motivo curto na tela quando
+   não dá (DESTROÇO/RÁPIDO!/VIATURA/BLOQUEIO), visibilidade forçada
+   por estilo inline, vigia por intervalo independente do loop e
+   resgate se o aparelho de toque for detectado como PC. SAIR sempre
+   visível dentro do carro. Botão maior (92 px, 72 px em tela baixa).
+2. **Grama atravessando concreto**: a grama nascia **antes** das ruas
+   da grade existirem (`ROAD_SEGMENTS` monta depois no módulo 03),
+   então `onGridRoad()` respondia sempre "não" ao plantar; e o
+   retângulo da mansão incluía driveway, calçada e laje da cidade, e
+   o da praça incluía o deck de concreto. Máscara nova por superfície
+   (`grassSurfaceOK/grassTuftOK`, módulo 03): na cidade só gramado de
+   verdade (frente da mansão, parque oeste, canteiros da praça, faixa
+   do calçadão), fora só terra/relva; nunca asfalto, calçada,
+   concreto, caminho de pedra, driveway/garagem, deck, píer, pátio
+   de posto/oficina, fonte ou areia — com anel de 1,18 m pra lâmina
+   e a dobra não cruzarem a borda. Textura do gramado e florzinhas
+   usam a mesma máscara. Grama que dobra só existe onde há tufo.
+3. **Alarme era a buzina**: soco no carro disparava `sfx('horn')`
+   (dual-tone 370+440). Alarme agora é sirene eletrônica própria
+   (`carAlarm`, módulo 07): 6 chirps alternados subindo/descendo,
+   ~2,6 s, para sozinho, volume pela distância, trava anti-spam de
+   9 s por carro, não toca no carro da Lúcia/do jogador nem ao
+   entrar nele. Gatilhos: soco e tiro em carro estacionado alheio.
+   Buzina dual-tone continua só no botão BUZINA/tecla H (e nos usos
+   de roteiro: distração da secundária e trânsito da cutscene).
+
+Verificação headless com o código real extraído dos módulos: 50/50
+(máscara em 25 pontos + varredura da cidade sem tufo sobre asfalto
+fora de gramado, estado do botão em 13 cenários incl. spawn/driveway,
+alarme sem 370/440 e com travas). Gameplay no aparelho continua
+sendo o veredito — aguardando reteste do diretor. **Não publicado no
+GitHub** sem nova aprovação dele.
+
+## Rodada extra 25/12/2026 — LOTE 1, itens 31–40 (módulo 25)
+
+Ordem do diretor: mais dez itens e, terminando, mais dez. Backup antes:
+`backups/gt-neon-6-antes-itens-31-40-20261225.zip`. Módulo novo
+`25-corpo-e-carro.js` (loader sequencial preservado, etapa nova no fim),
+tick no loop depois do 24. Nenhum som sintetizado novo (fatias reais de
+door/crash/skid/ocean). Arma em 1ª pessoa dentro do carro continua NÃO
+decidida. **Não publicado no GitHub** sem aprovação dele.
+
+- **31 Recarregar/trocar arma**: carregador por arma (pistola 12, fuzil
+  30, 12 = 6) sobre a munição total do save; R a pé recarrega (no carro
+  R segue rádio), recarga automática ao esvaziar, arma abaixa/inclina,
+  carregador cai e o novo sobe, ferrolho fecha, HUD mostra
+  carregador/reserva; não atira durante recarga nem troca (clique seco);
+  troca de arma com animação curta e cancela recarga.
+- **32 Esquiva/contra**: NPC alerta desvia com passo lateral inclinando
+  (chance por temperamento; policial > valentão > medroso), valentão/
+  policial contra-ataca; jogador rápido de lado esquiva do contra.
+  Sócio intocado — falas exatas preservadas.
+- **33 Ragdoll peso**: gravidade forte, quique curto com poeira/som,
+  membros debatendo e relaxando, assenta exato no chão, levanta com
+  esforço no fim do timer se tiver vida, fica se morreu. Só perto do
+  jogador (mobile alcance menor).
+- **34 Ferimento progressivo**: estágios pela fração de vida — leve,
+  moderado (manca, segura o lado, mais lento), grave (sangue contido
+  no chão, bem lento); jogador com vinheta contida e aviso; cura
+  (ambulância do 26/kit) volta estágio a estágio.
+- **35 Roupa molha/seca**: chuva/água escurecem e dão brilho ao tecido
+  (material clonado por pessoa, modelo intacto), ombros pesam, gotas
+  escorrem encharcado; seca com tempo/sol (noite mais devagar).
+- **36 Pegada molhada**: encharcado deixa pegada escura em
+  asfalto/calçada/píer (máscara por superfície), secando até sumir.
+- **37 Rastro de pneu/burnout**: marca em derrapagem (4 rodas),
+  frenagem forte e burnout (freio de mão + acelerador parado segura o
+  carro, fumaça branca, aviso); só piso duro, some com o tempo,
+  mobile com pool menor.
+- **38 Suspensão por roda**: carros vizinhos em movimento ganham mola
+  individual por roda com velocidade própria (sobe na lombada, estica
+  no buraco, dentro do curso), carroceria inclina pela compressão de
+  cada lado; jogador mantém o sistema completo existente.
+- **39 Peça caindo**: pancada forte solta para-choque/capô/retrovisor/
+  porta conforme lado e força, com física (voa, quica, assenta, some)
+  e vão escuro no carro; oficina restaura. Detector de batidas e
+  fumaça dinâmica intactos; soco/tiro não soltam peça.
+- **40 Farol quebra/pisca**: material próprio por farol/lanterna na
+  1ª pancada; média pisca falhando, forte/tiro quebra apagado e o
+  outro lado falha; feixe e SpotLight enfraquecem; oficina restaura.
+
+Verificação: `node --check` em todos os módulos OK; lógica pura do
+módulo 25 extraída e testada 40/40; simulação headless com stubs do
+tick inteiro (recarga bloqueando tiro, esquiva+contra, ragdoll
+assentando, estágio grave, roupa/pegada, burnout, suspensão, peça/
+farol e restauração na oficina) 24/24. Visual, sensação e FPS no
+aparelho: só o reteste do diretor confirma.
+
+## Rodada extra 25/12/2026 — LOTE 2, itens 41–50 (módulo 26)
+
+Só começou depois do lote 1 (31–40) verificado, ZIP reconstruído
+(SHA-256 f9425bc5…) e backup `backups/gt-neon-6-antes-itens-41-50-20261225.zip`.
+Módulo novo `26-cidade-viva.js`, etapa nova no fim do loader sequencial,
+tick depois do 25. Capítulo 1, 5 secundárias roteirizadas, menu antigo,
+ESC, MODO/DETALHE/META FPS, modo foto ULTRA e saves existentes intactos
+(progresso novo em chave própria `gtneon6-cidade-viva-v1`, zerada junto
+no NOVO JOGO). **Não publicado no GitHub** sem aprovação dele.
+
+- **41 Rádio locutor**: crime do jogador (gancho no `addWanted`) e
+  explosão viram plantão da Neon FM; notícia da cidade a cada ~1 min
+  (trânsito, tempo pelo clima real, corrida, estrela neon, casa,
+  posto, Porto Alto, Vila Seca). Banner na tela + voz do aparelho em
+  pt-BR (`speechSynthesis`) com o rádio ligado no carro, música abaixa
+  pro locutor. Sem player externo/música nova.
+- **42 Celular do jogo**: T ou botão 📱, painel no canto sem pausar —
+  contatos (ligar pro sócio com fala, oficina, corrida), mensagens
+  (notícias + objetivo), mapa (região atual, estrelas, casa, objetivo)
+  e foto.
+- **43 Modo foto**: Y ou pelo celular — 5 filtros (Normal/Neon/Pôr do
+  sol/Noir/Vintage via CSS no canvas), 5 poses pros dois, ângulo e
+  zoom contidos, baixar PNG renderizando o quadro na hora. Modo foto
+  ULTRA do menu preservado.
+- **44 Interiores**: loja de conveniência fechada em volta do balcão/
+  prateleiras/atendente existentes (paredes, teto, porta no meio,
+  geladeira, faixa ABERTO; E compra lanche $20 cura +30); quiosque do
+  frentista no Posto Neon com placa de preço e atendente animado;
+  Garagem do Júlio com elevador, pilha de pneus, painel de
+  ferramentas, luz de teto e E pro Júlio consertar o carro ($200,
+  restaura peça/farol/amassado). Colisão e saída claras.
+- **45 Casa comprável**: Vista Alta (675,-675), placa VENDE-SE
+  $250.000, compra com dinheiro do jogo, save persistido, placa vira
+  SUA CASA, interior com sofá/cama/TV/cozinha, cura lenta dentro,
+  E dorme (vida cheia + relógio), garagem coberta ao lado. Mansão da
+  Lúcia intacta.
+- **46 Missão por região**: 5 curtas com marcador `!` e objetivo
+  próprios — Neon Bay (entrega na praia $3.000), Parque (câmera no
+  lago $4.000), Vila Seca (remédio $5.000), Vista Alta (foto da
+  mansão $8.000), Porto Alto (caixa do porto $10.000); ir e voltar,
+  save por região, bônus $25.000 fechando as 5.
+- **47 Corrida de rua com apostas**: largada na praça de carro, aposta
+  $500/$2.000 conforme a grana, contagem, 6 checkpoints, oponente
+  dirigindo o mesmo trajeto com borracha leve; ganhar paga o dobro,
+  perder perde a aposta. Notícia na Neon FM.
+- **48 Colecionáveis**: 25 estrelas neon girando (5 por região),
+  contador no toast e no celular, bônus $5.000 por região e $50.000
+  completando, save persistido, streaming por distância.
+- **49 Som 3D com eco**: `cvPlay3D` com volume por distância e eco
+  curto de amostra real em loja/posto/garagem/beco/torre/galpão/casa;
+  sons do jogo ouvidos nesses lugares também ganham eco (com trava
+  anti-spam). Nenhum som sintetizado novo.
+- **50 Mundo contínuo**: regiões ligadas por estrada sem tela (já era
+  assim; loader inicial sequencial preservado), streaming por
+  distância ligando/desligando colecionáveis/marcadores/atendentes/
+  placa, aviso de região descoberta ao atravessar, LOD existente
+  mantido.
+
+Verificação: `node --check` em todos os módulos OK; lógica pura +
+simulação headless com stubs do módulo 26 (notícia de crime, locutor,
+celular, foto/filtro/pose/câmera, compra+dormir na casa com save,
+colecionável, missão regional completa pagando, corrida ganhando e
+perdendo aposta, oponente dirigindo, região descoberta) 36/36.
+Visual, voz do locutor no aparelho, encaixe dos interiores/casa no
+terreno e FPS: só o reteste do diretor confirma.

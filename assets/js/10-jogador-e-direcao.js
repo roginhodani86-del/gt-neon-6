@@ -40,13 +40,35 @@ function updateOnFoot(dt,time){
     }
   }
   collideCircle(P,0.55);
-  /* carros são sólidos a pé; trânsito rápido atropela */
+  /* carros são sólidos a pé no formato real (caixa girada): antes era um
+     círculo no centro e dava pra atravessar o bico e a traseira */
   P.hitCd=Math.max(0,(P.hitCd||0)-dt);
   cars.forEach(function(c){
-    var d=dist2d(P.x,P.z,c.x,c.z);
-    if(d<2.05&&d>0.01){
-      P.x+=(P.x-c.x)/d*(2.05-d);P.z+=(P.z-c.z)/d*(2.05-d);
+    var dx=P.x-c.x,dz=P.z-c.z,d=Math.sqrt(dx*dx+dz*dz);
+    if(d>4.6)return;
+    var cs=Math.cos(c.heading),sn=Math.sin(c.heading);
+    var lx=dx*cs-dz*sn,lz=dx*sn+dz*cs;
+    var hw=(c.dims?c.dims.wid:1.9)/2,hd=(c.dims?c.dims.len:4.6)/2;
+    var nx=clamp(lx,-hw,hw),nz=clamp(lz,-hd,hd);
+    var ddx=lx-nx,ddz=lz-nz,d2=ddx*ddx+ddz*ddz;
+    if(d2<0.55*0.55){
+      if(d2<0.0001){
+        var px=hw+0.55-Math.abs(lx),pz=hd+0.55-Math.abs(lz);
+        if(px<pz)lx=(lx>=0?1:-1)*(hw+0.55);else lz=(lz>=0?1:-1)*(hd+0.55);
+      }else{var dd=Math.sqrt(d2);lx=nx+ddx/dd*0.55;lz=nz+ddz/dd*0.55;}
+      P.x=c.x+lx*cs+lz*sn;P.z=c.z-lx*sn+lz*cs;
       if(Math.abs(c.speed)>7&&P.hitCd<=0){P.hitCd=1.2;damage(7);P.shake=Math.max(P.shake,0.6);toast('ATROPELADO!','Olha o trânsito, diretor!',1600);}
+    }
+  });
+  /* corpo do pedestre também é sólido: nada de atravessar NPC andando */
+  peds.forEach(function(ped){
+    if(ped.densityOff||ped.state==='down')return;
+    var dx=P.x-ped.mesh.position.x,dz=P.z-ped.mesh.position.z;
+    var d2=dx*dx+dz*dz;
+    if(d2<0.72*0.72&&d2>0.0001){
+      var d=Math.sqrt(d2);
+      P.x=ped.mesh.position.x+dx/d*0.72;
+      P.z=ped.mesh.position.z+dz/d*0.72;
     }
   });
   collideCircle(P,0.55);
@@ -186,7 +208,7 @@ function resetCarToRoad(car,announce){
   alignCarToTerrain(car,0,0);
   if(announce)toast('💦 CARRO RESGATADO','O guincho tirou o carro da água e deixou na rua',2800);
 }
-function carMaxSpeed(car){return car.super?54:(car.type==='sport'?40:(car.type==='moto'?39:(car.type==='food'?22:(car.type==='tow'?24:(car.type==='pickup'?28:(car.type==='police'?35:31))))));}
+function carMaxSpeed(car){return car.super?54:(car.type==='sport'?40:(car.type==='moto'?39:(car.type==='food'?22:(car.type==='tow'?24:(car.type==='truck'?24:(car.type==='bus'?25:(car.type==='pickup'?28:(car.type==='police'?35:31))))))));}
 function updateDriving(dt,time){
   var car=P.inCar,inp=inputVector();
   var surf=surfaceAt(car.x,car.z);P.surface=surf;
@@ -236,7 +258,7 @@ function updateDriving(dt,time){
   /* direção solta (pedido do diretor): o volante vira bem mais — era
      limitado demais e a curva demorava um ano. Ângulo maior em baixa,
      ainda firme em alta pra não ficar nervoso na estrada. */
-  var steerMax=0.84/(1+Math.abs(car.speed)*0.030)*(surf==='sand'?0.82:1)*(car.type==='moto'?1.25:(car.type==='food'||car.type==='tow'?0.85:1));
+  var steerMax=0.84/(1+Math.abs(car.speed)*0.030)*(surf==='sand'?0.82:1)*(car.type==='moto'?1.25:(car.type==='food'||car.type==='tow'?0.85:(car.type==='truck'||car.type==='bus'?0.72:1)));
   car.steer=lerp(car.steer,steerInput*steerMax+(flatTire>0?Math.sin(elapsed*2.6)*0.09*flatTire:0),1-Math.pow(0.000001,dt));
   if(Math.abs(car.speed)>0.15){
     car._yawRate=-car.steer*car.speed*0.21/(1+Math.abs(car.speed)*0.02)*(handbrake?1.65:1);
@@ -486,7 +508,9 @@ function pointInCollider(x,z,pad){
   for(var i=0;i<near.length;i++){
     var c=near[i];
     if(c.densityFrac&&c.densityFrac>mobileDensityFrac()+0.001)continue;
-    if(Math.abs(x-c.x)<c.hw+pad&&Math.abs(z-c.z)<c.hd+pad)return true;
+    var dx=x-c.x,dz=z-c.z;
+    if(c.rot){var cs=Math.cos(c.rot),sn=Math.sin(c.rot),lx=dx*cs-dz*sn,lz=dx*sn+dz*cs;dx=lx;dz=lz;}
+    if(Math.abs(dx)<c.hw+pad&&Math.abs(dz)<c.hd+pad)return true;
   }
   return false;
 }

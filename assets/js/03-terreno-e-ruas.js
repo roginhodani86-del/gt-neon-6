@@ -152,6 +152,101 @@ function distMansionPath(x,z){
   }
   return best;
 }
+/* ---- MÁSCARA DA GRAMA (correção 24/12 noite, teste do diretor) ----
+   Causa achada: a grama nascia ANTES das ruas da grade existirem
+   (ROAD_SEGMENTS só é montado mais abaixo neste módulo), então
+   onGridRoad() respondia sempre "não" na hora de plantar — e o
+   retângulo "gramado da mansão" incluía driveway, rua, calçada e
+   laje de concreto da cidade. Resultado: tufo atravessando concreto.
+   Agora a regra é por superfície e não depende de rua montada:
+   dentro da cidade grama SÓ nasce nos gramados de verdade (frente da
+   mansão, parque oeste, canteiros da praça, faixa do calçadão);
+   fora, só em terra/relva — nunca em asfalto, calçada, concreto,
+   caminho, driveway, deck, píer, pátio de posto/oficina ou fonte.
+   A distância pra rua usa AVENUES/STREETS (constantes do módulo 02),
+   que existem antes de qualquer construção. */
+var GRASS_LAWNS=[ /* [cx,cz,largura,profundidade,rotação] = lawnPatch do módulo 04 */
+  [-185,123,46,21,0],[-208,127,54,46,0.35],
+  [4.5,9.5,13.5,8.6,0],[25.5,9.5,13.5,8.6,0],
+  [4.5,24.5,13.5,8.6,0],[25.5,24.5,13.5,8.6,0]
+];
+var GRASS_PROM_LAWN=[[-101.7,122.6],[-69.7,100.6],[-35.7,84.6],[2.3,70.6],[40.3,56.6],[74.3,44.6],[102.3,36.6]];
+var GRASS_PROM_PATH=[[-104,116],[-72,94],[-38,78],[0,64],[38,50],[72,38],[100,30]];
+var GRASS_PARK_PATH=[[-195,149],[-207,129],[-215,106]];
+var GRASS_NO_DECKS=[ /* [cx,cz,meiaLarg,meiaProf] piso duro fora da laje da cidade */
+  [-170.2,107,2.6,6.9],        /* driveway/garagem da mansão */
+  [-185,107,12.6,8.1],         /* casa da mansão */
+  [-185,114.95,12.4,0.85],     /* cerca-viva da frente */
+  [15,17,18.4,13.4],           /* deck de concreto da praça (canteiro é exceção acima) */
+  [15,-12,3.4,16.4],           /* passarela da praça */
+  [-185,-73,10.6,8.6],[175,-73,10.6,8.6], /* pátio do posto e da oficina */
+  [-14,134,3.2,17.4],[-2,148,15.4,3.2]    /* píer grande da baía */
+];
+function grassInLawnRect(x,z,m){
+  for(var i=0;i<GRASS_LAWNS.length;i++){
+    var L=GRASS_LAWNS[i],dx=x-L[0],dz=z-L[1];
+    var ca=Math.cos(L[4]),sa=Math.sin(L[4]);
+    var lx=dx*ca-dz*sa,lz=dx*sa+dz*ca;
+    if(Math.abs(lx)<L[2]/2-m&&Math.abs(lz)<L[3]/2-m)return true;
+  }
+  return false;
+}
+function grassInLawn(x,z,m){
+  return grassInLawnRect(x,z,m)||
+    distPolyline(x,z,GRASS_PROM_LAWN)<5.3-m; /* faixa gramada do calçadão */
+}
+function grassSurfaceOK(x,z,m){
+  m=m||0;
+  if(distMansionPath(x,z)<2.5+m)return false;              /* caminho de pedra da porta */
+  if(distPolyline(x,z,GRASS_PROM_PATH)<2.6+m)return false; /* caminho do calçadão */
+  if(distPolyline(x,z,GRASS_PARK_PATH)<2.1+m)return false; /* trilha do parque da mansão */
+  if(dist2d(x,z,15,17)<8.3+m)return false;                 /* fonte e anel de concreto */
+  for(var i=0;i<GRASS_NO_DECKS.length;i++){
+    var d=GRASS_NO_DECKS[i];
+    /* deck da praça não veta o canteiro que fica sobre ele */
+    if(i===3&&grassInLawn(x,z,m))continue;
+    if(Math.abs(x-d[0])<d[2]+m&&Math.abs(z-d[1])<d[3]+m)return false;
+  }
+  for(var p=0;p<BUILDING_PADS.length;p++)
+    if(dist2d(x,z,BUILDING_PADS[p].x,BUILDING_PADS[p].z)<BUILDING_PADS[p].r+0.6+m)return false;
+  /* gramado desenhado (lawnPatch) É a superfície visível: frente da
+     mansão, parque oeste e canteiros da praça são terra/grama pro
+     jogador, mesmo com faixa de rua da grade passando por baixo do
+     desenho antigo do mapa. Tufo nasce aí — mas o anel de 1,18 m do
+     grassTuftOK impede a lâmina de cruzar a borda pro asfalto que
+     aparece fora do gramado. Caminho, driveway, casa, cerca-viva,
+     fonte e deck já vetaram acima, dentro ou fora do gramado. */
+  if(grassInLawnRect(x,z,m))return true;
+  /* rua da grade: faixa de asfalto (ROAD_W) + meio-fio, sem depender
+     de ROAD_SEGMENTS montado — era exatamente o furo antigo */
+  var city=inCity(x,z);
+  if(city||(x>-256&&x<232&&z>-154&&z<158&&distPolyEdge(x,z,CITY_POLY)<14)){
+    var roadD=1e9;
+    for(var a=0;a<AVENUES.length;a++)roadD=Math.min(roadD,Math.abs(x-AVENUES[a]));
+    for(var s=0;s<STREETS.length;s++)roadD=Math.min(roadD,Math.abs(z-STREETS[s]));
+    if(roadD<ROAD_W/2+0.4+m)return false;
+  }
+  if(distHighways(x,z)<4.0+m)return false; /* asfalto + acostamento de terra da fita */
+  if(distRivers(x,z)<9.8+m)return false;
+  if(city)return grassInLawn(x,z,m);       /* cidade: só gramado, nunca laje/calçada */
+  if(inSandLand(x,z)){
+    if(grassInLawn(x,z,m))return true;
+    var lawnSide=distPolyEdge(x,z,SEA_POLY)-distPolyEdge(x,z,BAY_POLY);
+    var isl=pointInPoly(x,z,ISLAND_POLY)&&distPolyEdge(x,z,ISLAND_POLY)>6.5+m;
+    return lawnSide>9+m||isl;              /* península: só lado da baía, nunca areia */
+  }
+  return !isWater(x,z);
+}
+function grassTuftOK(x,z){
+  /* centro + anel do alcance da lâmina (tufo até ~0,9 m + vento/dobra):
+     nenhuma ponta cruza pra cima do concreto da borda */
+  if(!grassSurfaceOK(x,z,0))return false;
+  for(var i=0;i<8;i++){
+    var a=i*Math.PI/4;
+    if(!grassSurfaceOK(x+Math.cos(a)*1.18,z+Math.sin(a)*1.18,0))return false;
+  }
+  return true;
+}
 (function buildGrass(){
   var bladeTex=canvasTex(256,256,function(g){
     g.clearRect(0,0,256,256);
@@ -266,12 +361,14 @@ function distMansionPath(x,z){
   };
   tuftMat.customProgramCacheKey=function(){return 'grassTuft-bend';};
   var want=PERF.mobile?PERF.grass:(qMax<=1?5600:(qMax===2?8800:(qMax===3?13200:19000)));
-  /* [x0,x1,z0,z1,peso]: onde o gramado precisa ser denso de verdade */
-  var hotspots=[[-234,-148,74,170,30],[-116,116,14,132,26],[0,30,5,29,6],
+  /* [x0,x1,z0,z1,peso]: onde o gramado precisa ser denso de verdade —
+     mansão/parque oeste e praça apertados nos gramados reais, pra
+     máscara nova não gastar sorteio em concreto */
+  var hotspots=[[-216,-156,108,140,30],[-116,116,14,132,26],[-4,34,2,32,8],
                 [-268,-214,-60,150,10],[-320,320,-190,-80,12],[104,300,-16,52,6]];
   var hotTotal=0;hotspots.forEach(function(hb){hotTotal+=hb[4];});
   var buckets={},placed=0,tries=0;
-  while(placed<want&&tries<want*8){
+  while(placed<want&&tries<want*12){
     tries++;
     var x,z;
     if(Math.random()<0.8){
@@ -279,23 +376,11 @@ function distMansionPath(x,z){
       for(var hi=0;hi<hotspots.length;hi++){roll-=hotspots[hi][4];if(roll<=0){hb=hotspots[hi];break;}}
       x=rand(hb[0],hb[1]);z=rand(hb[2],hb[3]);
     }else{x=rand(-448,448);z=rand(-228,228);}
-    if(!pointInPoly(x,z,MAP_LIMIT)||isWater(x,z))continue;
-    var city=inCity(x,z),sand=inSandLand(x,z);
-    if(city){ /* na cidade: canteiros da praça E gramado da mansão (spawn).
-       Antes o gramado inicial ficava fora dos tufos — só a textura plana
-       do chão, então a grama do começo nunca dobrava (item 9) */
-      var plazaBed=!(x<-2||x>32||z<3||z>31||dist2d(x,z,15,17)<7.6||onGridRoad(x,z));
-      var mansionLawn=x>-224&&x<-146&&z>94&&z<142&&
-        !(x>-199&&x<-171&&z>98&&z<116)&& /* fora da casa */
-        distMansionPath(x,z)>2.7&&!onGridRoad(x,z); /* fora do caminho da porta */
-      if(!plazaBed&&!mansionLawn)continue;
-    }
-    if(sand){ /* na peninsula so no gramado da baia, nunca na areia da praia */
-      var lawnSide=distPolyEdge(x,z,SEA_POLY)-distPolyEdge(x,z,BAY_POLY);
-      var isl=pointInPoly(x,z,ISLAND_POLY)&&distPolyEdge(x,z,ISLAND_POLY)>6;
-      if(lawnSide<9&&!isl)continue;
-    }
-    if(distHighways(x,z)<3.2||distRivers(x,z)<9.5)continue;
+    if(!pointInPoly(x,z,MAP_LIMIT))continue;
+    var city=inCity(x,z);
+    /* máscara por superfície + anel da lâmina: concreto, calçada,
+       asfalto, caminho, driveway e deck nunca recebem tufo */
+    if(!grassTuftOK(x,z))continue;
     var h=terrainHeight(x,z);
     if(!city&&(h<0.3||h>21))continue;
     if(!city&&Math.abs(terrainHeight(x+1.7,z)-h)+Math.abs(terrainHeight(x,z+1.7)-h)>1.15)continue;

@@ -284,11 +284,47 @@ function punchPose(mesh,arm){startPunch(mesh,arm);} /* animação de verdade */
 function doPunch(){
   if(!P.started||P.dead||P.inCar||escOpen||garageOpen||CUT.active||SAD.active)return;
   if(punchCd>0||SIDE.fireCd>0)return;
+  /* mira do soco: perto de pedestre/ator, o personagem vira pro alvo e
+     dá o passinho do golpe — antes o soco só acertava se o NPC andando
+     estivesse bem na frente do rumo parado do jogador */
+  var partnerFront=dist2d(P.x,P.z,P.partner.position.x,P.partner.position.z)<2.8&&
+    ((P.partner.position.x-P.x)*Math.sin(P.heading)+(P.partner.position.z-P.z)*Math.cos(P.heading))>0.3;
+  if(!partnerFront){
+    var tgt=null,td=3.4;
+    peds.forEach(function(ped){
+      if(ped.densityOff||ped.state==='down')return;
+      var d=dist2d(P.x,P.z,ped.mesh.position.x,ped.mesh.position.z);
+      if(d<td){td=d;tgt={x:ped.mesh.position.x,z:ped.mesh.position.z};}
+    });
+    SIDE.actors.forEach(function(a){
+      if(a.dead)return;
+      var d=dist2d(P.x,P.z,a.x,a.z);
+      if(d<td){td=d;tgt={x:a.x,z:a.z};}
+    });
+    if(tgt&&!punchBlocked(tgt.x,tgt.z)){
+      P.heading=Math.atan2(tgt.x-P.x,tgt.z-P.z);
+      if(td>2.1){ /* passinho pra fechar a distância do golpe */
+        P.x+=Math.sin(P.heading)*Math.min(0.55,td-1.9);
+        P.z+=Math.cos(P.heading)*Math.min(0.55,td-1.9);
+        collideCircle(P,0.55);
+      }
+    }
+  }
   punchCd=0.46;SIDE.fireCd=0.46;punchArm*=-1;
   startPunch(P.mesh,punchArm);
   /* whoosh do braço cortando o ar + impacto no auge da extensão */
   setTimeout(function(){if(typeof playWhoosh==='function')playWhoosh(0.2,0.15,850,2400,punchArm*0.25,-punchArm*0.1);},140);
   setTimeout(resolvePunch,228);
+}
+/* soco não atravessa parede nem carro: testa o meio do caminho até o alvo */
+function punchBlocked(tx,tz){
+  var mx=(P.x+tx)/2,mz=(P.z+tz)/2;
+  if(pointInCollider(mx,mz,0.05))return true;
+  for(var i=0;i<cars.length;i++){
+    var c=cars[i];
+    if(dist2d(mx,mz,c.x,c.z)<1.05&&dist2d(tx,tz,c.x,c.z)>1.6)return true;
+  }
+  return false;
 }
 function resolvePunch(){
   if(!P.started||P.dead||P.inCar||escOpen||garageOpen||CUT.active||SAD.active)return;
@@ -333,7 +369,7 @@ function resolvePunch(){
     var d=inFront(a.x,a.z,2.9);
     if(d>=0&&d<bad){bad=d;bestActor=a;}
   });
-  if(bestActor){
+  if(bestActor&&!punchBlocked(bestActor.x,bestActor.z)){
     playSample('crash',0.45,false,0,0,1.4,0.18);
     bestActor.x+=fx*1.1;bestActor.z+=fz*1.1;
     sideDamageActor(bestActor,36);
@@ -347,12 +383,17 @@ function resolvePunch(){
     var d=inFront(ped.mesh.position.x,ped.mesh.position.z,2.9);
     if(d>=0&&d<bpd){bpd=d;bestPed=ped;}
   });
-  if(bestPed){
+  if(bestPed&&!punchBlocked(bestPed.mesh.position.x,bestPed.mesh.position.z)){
     playSample('crash',0.48,false,0,0,1.45,0.18);
+    P.shake=Math.max(P.shake,0.28); /* impacto sentido na câmera */
     pedKnock(bestPed,P.x,P.z,5.2);
     bestPed.hp=(bestPed.hp===undefined?60:bestPed.hp)-34;
+    /* reação ao levantar: valentão revida, resto foge/liga (antes o
+       pedReact caía no estado 'down' e a reação se perdia) */
+    if(bestPed.personality===undefined)
+      bestPed.personality=pick(['flee','flee','caller','brave','flee','caller']);
+    bestPed._afterDown=(bestPed.hp>18&&bestPed.personality==='brave'&&!bestPed.isCop)?'fight':'flee';
     crimeWitness(P.x,P.z,24,'soco');
-    if(bestPed.hp>0)setTimeout(function(){pedReact(bestPed,P.x,P.z,'hit');},650);
     return;
   }
   /* bomba de combustível: soco nela é pedir pra explodir */
@@ -381,7 +422,7 @@ function resolvePunch(){
     var side=carSideFrom(bestCar,P.x,P.z);
     applyCarDamage(bestCar,side,7,P.x,P.z,'punch'); /* cotovelada trinca o vidro (ITEM 01) */
     bestCar.rollVel=(bestCar.rollVel||0)+(side==='left'?0.55:side==='right'?-0.55:0.25);
-    if(Math.random()<0.65)sfx('horn'); /* alarme do carro */
+    if(typeof carAlarm==='function')carAlarm(bestCar); /* alarme de verdade, nunca a buzina */
     P.shake=Math.max(P.shake,0.22);
     crimeWitness(P.x,P.z,18,'carro');
     return;
@@ -859,6 +900,10 @@ function updateNewSystems(dt,time){
       var label=P.inCar?'BUZINA':(armed?'ATIRAR':'SOCO');
       if(bp.textContent!==label)bp.textContent=label;
     }
+    /* botão do carro no celular: estado único no módulo 09
+       (carEnterState/updateCarButton) — raio até a carroceria,
+       motivo na tela e vigia por intervalo além deste loop */
+    if(typeof updateCarButton==='function')updateCarButton();
   }
 }
 /* ligações dos botões novos (roda, sócio, ações do celular) */
@@ -884,9 +929,12 @@ function updateNewSystems(dt,time){
   }
   hold('btnPunch','punch',function(){
     if(!P.started)return;
-    if(P.inCar)sfx('horn');
+    if(P.inCar&&typeof hornStart==='function')hornStart(0.42); /* segurar = buzina contínua */
     else if(SIDE.weapon)sideShoot();
     else doPunch();
+  });
+  ['pointerup','pointercancel','pointerleave'].forEach(function(ev){
+    $('btnPunch').addEventListener(ev,function(){if(typeof hornStop==='function')hornStop();});
   });
   hold('btnWheel','wheel',function(){toggleWheel();});
   hold('btnPartner','partner',function(){togglePartnerBar();});

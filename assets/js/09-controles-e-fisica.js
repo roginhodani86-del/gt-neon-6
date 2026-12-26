@@ -111,11 +111,15 @@ window.addEventListener('keydown',function(e){
     if(e.code==='Tab')swapCharacter();
     if(e.code==='KeyC')cycleCam();
     if(e.code==='KeyG'&&nearGarage())openGarage();
-    if(e.code==='KeyR'){radioOn=!radioOn;toast(radioOn?'♪ NEON FM 98.1':'RÁDIO DESLIGADO','',1200);}
-    if(e.code==='KeyH')sfx('horn');
+    if(e.code==='KeyR'){
+      /* ITEM 31: a pé e armado, R recarrega; no carro, R segue o rádio */
+      if(!P.inCar&&SIDE.weapon&&typeof bcStartReload==='function'&&bcStartReload()){}
+      else{radioOn=!radioOn;toast(radioOn?'♪ NEON FM 98.1':'RÁDIO DESLIGADO','',1200);}
+    }
+    if(e.code==='KeyH'&&!e.repeat&&typeof hornStart==='function')hornStart(0.42); /* segurar buzina */
   }
 });
-window.addEventListener('keyup',function(e){keys[e.code]=false;});
+window.addEventListener('keyup',function(e){keys[e.code]=false;if(e.code==='KeyH'&&typeof hornStop==='function')hornStop();});
 function clearInputs(){
   /* tecla/dedo que ficou "preso" ao trocar de aba/app não pode voltar
      acelerando sozinho: zera tudo e tira o visual de botão segurado */
@@ -288,6 +292,113 @@ function spawnFleeingDriver(car){
   if(peds.length>26){var old=peds.shift();scene.remove(old.mesh);}
   return ped;
 }
+/* ---- BOTÃO ENTRAR/SAIR (correção 24/12 noite, teste do diretor) ----
+   O teste no aparelho reprovou: perto do carro não tinha botão.
+   Auditoria do caminho antigo: a visibilidade dependia de TRÊS coisas
+   frágeis ao mesmo tempo — classe .show num CSS externo (cache/versão
+   desencontrada esconde), raio curto de 5,6 m até o CENTRO do carro
+   (food truck/guincho/viatura ficavam de fora ou longe) e o loop
+   principal chegar até updateNewSystems sem tropeçar antes. Agora:
+   raio generoso até a CARROCERIA, qualquer carro parado/dirigível
+   (viatura parada inclusive), motivo curto na tela quando não dá
+   (destroço/rápido/bloqueio), visibilidade forçada pelo próprio JS
+   com estilo inline e um vigia por intervalo independente do loop. */
+var CAR_ENTER_EDGE=5.5; /* metros da carroceria, não do centro */
+function carEdgeDist(c){
+  var dx=P.x-c.x,dz=P.z-c.z;
+  var fx=Math.sin(c.heading),fz=Math.cos(c.heading);
+  var along=dx*fx+dz*fz,lat=dx*fz-dz*fx;
+  var hl=((c.dims&&c.dims.len)||4.9)/2,hw=((c.dims&&c.dims.wid)||2.1)/2;
+  var ex=Math.max(Math.abs(along)-hl,0),ez=Math.max(Math.abs(lat)-hw,0);
+  return Math.sqrt(ex*ex+ez*ez);
+}
+function carEnterState(){
+  if(P.inCar)return{show:true,label:'SAIR',car:P.inCar,exit:true,reason:null};
+  var best=null,bd=CAR_ENTER_EDGE,near=null,nd=CAR_ENTER_EDGE;
+  cars.forEach(function(c){
+    var d=carEdgeDist(c);
+    if(d<nd){nd=d;near=c;}
+    var ok=!c.wrecked&&c.mode!=='roadblock'&&
+      !(c.mode==='police'&&Math.abs(c.speed)>3)&&
+      !(c.mode==='traffic'&&Math.abs(c.speed)>10);
+    if(ok&&d<bd){bd=d;best=c;}
+  });
+  if(best)return{show:true,label:'ENTRAR',car:best,exit:false,reason:null,edge:bd};
+  if(near){
+    var reason=near.wrecked?'DESTROÇO':(near.mode==='roadblock'?'BLOQUEIO':
+      (near.mode==='police'?'VIATURA':'RÁPIDO!'));
+    return{show:true,label:reason,car:near,exit:false,reason:reason,edge:nd};
+  }
+  return{show:false,label:'ENTRAR',car:null,exit:false,reason:null};
+}
+function updateCarButton(){
+  var ba=$('btnAction');
+  if(!ba||typeof P==='undefined')return;
+  var touchUI=IS_TOUCH||((navigator.maxTouchPoints||0)>0&&
+    Math.min(window.innerWidth,window.innerHeight)<860);
+  var blocked=!P.started||P.dead||escOpen||garageOpen||
+    (typeof CUT!=='undefined'&&CUT&&CUT.active)||
+    (typeof SAD!=='undefined'&&SAD&&SAD.active)||
+    document.body.classList.contains('photoMode');
+  if(!touchUI||blocked){
+    ba.classList.remove('show');
+    if(ba.style.display!=='none')ba.style.display='none';
+    return;
+  }
+  /* aparelho de toque detectado como PC: a interface de toque assume,
+     senão body.pc esconde #touch inteiro e o botão some com ele */
+  if(document.body.classList.contains('pc')){
+    document.body.classList.remove('pc');
+    document.body.classList.add('mobile');
+  }
+  var touchEl=$('touch');
+  if(touchEl&&P.started){
+    touchEl.classList.add('on');
+    document.body.classList.add('playing');
+  }
+  var st=carEnterState();
+  if(!st.show){
+    ba.classList.remove('show','exit');
+    if(ba.style.display!=='none')ba.style.display='none';
+    return;
+  }
+  var short=document.body.classList.contains('shortApp');
+  var size=short?72:92;
+  ba.classList.add('show');
+  ba.classList.toggle('exit',!!st.exit);
+  if(ba.textContent!==st.label)ba.textContent=st.label;
+  ba.setAttribute('aria-label',st.exit?'Sair do carro':
+    (st.reason?'Não dá pra entrar: '+st.label.toLowerCase():'Entrar no carro'));
+  /* estilo inline de propósito: botão não some por CSS em cache,
+     regra antiga ou pai escondido — quem manda é este estado */
+  var s=ba.style;
+  s.display='flex';s.position='fixed';s.zIndex='42';
+  s.visibility='visible';s.opacity='1';s.pointerEvents='auto';
+  s.alignItems='center';s.justifyContent='center';s.textAlign='center';
+  s.width=size+'px';s.height=size+'px';s.borderRadius='50%';
+  s.right=(short?10:100)+'px';
+  s.bottom='calc('+(short?84:14)+'px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))';
+  s.fontSize=(st.reason?13:(short?15:17))+'px';s.fontWeight='800';
+  s.color='#fff';s.border='3px solid #ffd23e';
+  s.background=st.exit?'rgba(200,30,60,.92)':
+    (st.reason?'rgba(70,60,80,.88)':'rgba(255,46,136,.92)');
+  s.boxShadow='0 8px 26px rgba(0,0,0,.6)';
+}
+/* vigia independente: mesmo se um quadro do loop tropeçar antes de
+   atualizar a interface, o botão continua certo 5x por segundo */
+setInterval(function(){try{updateCarButton();}catch(e){}},200);
+window.addEventListener('pointerdown',function(e){
+  if(e.pointerType==='touch'&&!IS_TOUCH){
+    IS_TOUCH=true;
+    document.body.classList.remove('pc');
+    document.body.classList.add('mobile');
+    if(typeof P!=='undefined'&&P.started){
+      $('touch').classList.add('on');
+      document.body.classList.add('playing');
+    }
+    updateCarButton();
+  }
+},true);
 /* entrar no carro (otimização do diretor): a tela escurece, o jogo cai
    pra 320p durante a ação de entrar e, já sentado, sai do preto de
    volta pra qualidade do monitor */
@@ -313,23 +424,22 @@ function toggleCar(){
     /* sócio desce do outro lado — mas nunca dentro de parede/água */
     var pSpot=safeGroundSpot(car.x-Math.sin(side)*2.1,car.z-Math.cos(side)*2.1,P.x,P.z);
     P.partner.position.set(pSpot.x,groundHeight(pSpot.x,pSpot.z),pSpot.z);
-    sfx('door');updateTouchLabels();
+    sfx('door');updateTouchLabels();updateCarButton();
   }else{
-    var car2=nearestCar(5.4);
+    var st=carEnterState(); /* mesmo estado que o botão ENTRAR mostra */
+    var car2=st.reason?null:st.car;
     if(!car2){
-      var wreckNear=cars.some(function(c){return c.wrecked&&dist2d(P.x,P.z,c.x,c.z)<5.4;});
-      if(wreckNear)toast('💥 DESTROÇO','Esse veículo explodiu — não anda mais, sócio',2400);
-      return;
-    }
-    if(car2.mode==='traffic'&&Math.abs(car2.speed)>10){
-      toast('MUITO RÁPIDO!','Espera ele frear no semáforo pra roubar em movimento',2200);
+      if(st.reason==='DESTROÇO')toast('💥 DESTROÇO','Esse veículo explodiu — não anda mais, sócio',2400);
+      else if(st.reason==='RÁPIDO!')toast('MUITO RÁPIDO!','Espera ele frear no semáforo pra roubar em movimento',2200);
+      else if(st.reason==='VIATURA')toast('🚔 VIATURA EM MOVIMENTO','Espera ela parar pra tomar o carro',2200);
+      else if(st.reason==='BLOQUEIO')toast('🚧 BLOQUEIO','Esse carro tá fechando a rua — pega outro',2200);
       return;
     }
     carEnterFx.active=true;
     var f=$('fadeBlack');f.style.transition='opacity .30s ease';f.classList.add('on');
     applyQuality(); /* cai pra 320p já no escurecimento (effPR) */
     setTimeout(function(){
-      if(!P.dead&&!P.inCar&&dist2d(P.x,P.z,car2.x,car2.z)<8.5)doEnterCar(car2);
+      if(!P.dead&&!P.inCar&&carEdgeDist(car2)<CAR_ENTER_EDGE+2)doEnterCar(car2);
       setTimeout(function(){
         carEnterFx.active=false;
         applyQuality(); /* saiu do preto: qualidade do monitor de volta */
@@ -341,6 +451,13 @@ function toggleCar(){
 }
 function doEnterCar(car2){
     var wasTraffic=car2.mode==='traffic';
+    var wasPolice=car2.mode==='police';
+    if(typeof stopCarAlarm==='function')stopCarAlarm(car2); /* entrou: alarme cala */
+    if(wasPolice){ /* tomou a viatura parada: sai da perseguição, policial desce */
+      var pi=police.indexOf(car2);if(pi>=0)police.splice(pi,1);
+      spawnFleeingDriver(car2);
+      if(typeof spawnFootCop==='function')spawnFootCop(car2.x+2.4,car2.z+1.5,{chase:true});
+    }
     if(car2.mode==='partner'){ /* pegou o carro do sócio: ele volta a seguir */
       PARTNER_ORDER.mode='follow';PARTNER_ORDER.car=null;PARTNER_ORDER.t=0;
     }
@@ -356,26 +473,27 @@ function doEnterCar(car2){
     sfx('door');
     if(car2.owner!=='player'){
       P.crimeCd=0;
-      addWanted(wasTraffic?2:1,wasTraffic?'Você roubou um veículo em movimento, com o dono dentro!':'Veículo roubado! A polícia foi acionada');
+      addWanted(wasPolice?2:(wasTraffic?2:1),wasPolice?'Você tomou uma viatura!':(wasTraffic?'Você roubou um veículo em movimento, com o dono dentro!':'Veículo roubado! A polícia foi acionada'));
       if(wasTraffic)toast('SAI DO CARRO!','Você tomou o veículo na marra',1800);
       crimeWitness(P.x,P.z,22,'hit');
     }else if(car2===heroCar)toast('💗 CARRO DA LÚCIA','É seu também, sócio — ♪ NEON FM 98.1 no rádio',1800);
     else if(car2.super)toast('🏎️ SUPERCARRO','O raro das 17h05! Leva pra garagem do Júlio',2200);
     else toast('SEU CARRO','♪ NEON FM 98.1 no rádio',1400);
-    updateTouchLabels();
+    updateTouchLabels();updateCarButton(); /* SAIR na tela já, sem esperar o loop */
 }
 function updateTouchLabels(){
+  /* rótulo/visibilidade do ENTRAR/SAIR é do updateCarButton (estado
+     único) — aqui só os outros botões, pra um não apagar o outro */
   if(P.inCar){
-    $('btnAction').textContent='SAIR';
     $('btnJump').textContent='FREIO';
     $('btnRun').textContent='TURBO';
     $('speedo').style.display='block';
   }else{
-    $('btnAction').textContent='ENTRAR';
     $('btnJump').textContent='PULAR';
     $('btnRun').textContent='CORRER';
     $('speedo').style.display='none';
   }
+  updateCarButton();
 }
 /* ================= physics helpers ================= */
 function collideBoundary(obj,r){
@@ -428,8 +546,9 @@ function collidersNear(x,z){
   if(!colliderGrid){
     colliderGrid={};
     colliders.forEach(function(c){
-      var x0=Math.floor((c.x-c.hw-3)/28),x1=Math.floor((c.x+c.hw+3)/28);
-      var z0=Math.floor((c.z-c.hd-3)/28),z1=Math.floor((c.z+c.hd+3)/28);
+      var ext=c.rot?Math.sqrt(c.hw*c.hw+c.hd*c.hd):0; /* colisor girado: grade cobre a diagonal */
+      var x0=Math.floor((c.x-(ext||c.hw)-3)/28),x1=Math.floor((c.x+(ext||c.hw)+3)/28);
+      var z0=Math.floor((c.z-(ext||c.hd)-3)/28),z1=Math.floor((c.z+(ext||c.hd)+3)/28);
       for(var gx=x0;gx<=x1;gx++)for(var gz=z0;gz<=z1;gz++){
         var k=gx+','+gz;
         (colliderGrid[k]||(colliderGrid[k]=[])).push(c);
@@ -450,19 +569,25 @@ function collideCircle(obj,r){
     if(c.pump&&!c.pump.alive)continue; /* bomba explodida não é parede invisível */
     if(c.densityFrac&&c.densityFrac>mobileDensityFrac()+0.001)continue; /* arvore/pedra cortada pelo degrau: sem parede invisivel */
     var dx=obj.x-c.x,dz=obj.z-c.z;
-    if(Math.abs(dx)>c.hw+r+2||Math.abs(dz)>c.hd+r+2)continue;
-    var nx=clamp(obj.x,c.x-c.hw,c.x+c.hw),nz=clamp(obj.z,c.z-c.hd,c.z+c.hd);
-    var ddx=obj.x-nx,ddz=obj.z-nz,d2=ddx*ddx+ddz*ddz;
+    var reach=(c.rot?Math.sqrt(c.hw*c.hw+c.hd*c.hd):Math.max(c.hw,c.hd))+r+2;
+    if(Math.abs(dx)>reach||Math.abs(dz)>reach)continue;
+    /* colisor girado (casa/banco/muro torto): resolve no espaço local dele,
+       senão atravessava a ponta e batia em parede invisível do lado */
+    var lx=dx,lz=dz,cs=1,sn=0;
+    if(c.rot){cs=Math.cos(c.rot);sn=Math.sin(c.rot);lx=dx*cs-dz*sn;lz=dx*sn+dz*cs;}
+    var nx=clamp(lx,-c.hw,c.hw),nz=clamp(lz,-c.hd,c.hd);
+    var ddx=lx-nx,ddz=lz-nz,d2=ddx*ddx+ddz*ddz;
     if(d2<r*r){
       hit=true;passHit=true;
       if(d2<0.0001){
-        var pushX=c.hw+r-Math.abs(dx),pushZ=c.hd+r-Math.abs(dz);
-        if(pushX<pushZ)obj.x=c.x+(dx>=0?1:-1)*(c.hw+r);
-        else obj.z=c.z+(dz>=0?1:-1)*(c.hd+r);
+        var pushX=c.hw+r-Math.abs(lx),pushZ=c.hd+r-Math.abs(lz);
+        if(pushX<pushZ)lx=(lx>=0?1:-1)*(c.hw+r);
+        else lz=(lz>=0?1:-1)*(c.hd+r);
       }else{
         var d=Math.sqrt(d2);
-        obj.x=nx+ddx/d*r;obj.z=nz+ddz/d*r;
+        lx=nx+ddx/d*r;lz=nz+ddz/d*r;
       }
+      obj.x=c.x+lx*cs+lz*sn;obj.z=c.z-lx*sn+lz*cs;
     }
   }
   if(!passHit)break;

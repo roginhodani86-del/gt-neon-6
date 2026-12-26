@@ -59,6 +59,9 @@
   rugTex.wrapS=rugTex.wrapT=THREE.ClampToEdgeWrapping;
   box(11,0.06,7,new THREE.MeshStandardMaterial({map:rugTex,roughness:1}),mx-2,0.21,mz-0.5).castShadow=false;
   box(24,0.5,0.9,matHedge,mx,0.18,mz+7.95).castShadow=false;
+  /* cerca viva da frente sólida, com vão livre na porta */
+  colliders.push({x:mx-6.9,z:mz+7.95,hw:5.1,hd:0.5});
+  colliders.push({x:mx+6.9,z:mz+7.95,hw:5.1,hd:0.5});
   PIER_DECKS.push({x:mx,z:mz+7.95,hw:12,hd:0.45,rot:0,y:0.43});
   /* paredes: norte/sul com janelas, laterais; porta sul no centro */
   var H=5.4,y=H/2+0.18;

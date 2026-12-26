@@ -488,24 +488,18 @@ function expHouse(parts,glow,x,z,rot,w,d,h,wall,roof,opts){
   worldGroup.add(blob);
   lodRegister(blob,{x:x,z:z,near:340,hideOnly:true});
 }
-/* varal: dois postes, fio e roupa colorida balançando no desenho */
+/* varal: dois postes aqui; fio caído + roupa animada no vento são do
+   módulo 27 (item 60) — ele lê CLOTHESLINE_SPECS e monta o tecido vivo */
+var CLOTHESLINE_SPECS=[];
 function expClothesline(parts,x,z,rot,len){
+  CLOTHESLINE_SPECS.push({x:x,z:z,rot:rot,len:len});
   var gy=groundHeight(x,z);
   [-len/2,len/2].forEach(function(off){
     var p=expLocal(x,z,off,0,rot);
     expCyl(parts,0.05,0.07,2.3,p[0],gy+1.15,p[1],0x6a4a2e,7);
     expBox(parts,0.9,0.08,0.08,p[0],gy+2.22,p[1],0x6a4a2e,rot);
   });
-  var mid=expLocal(x,z,0,0,rot);
-  expBox(parts,len,0.035,0.035,mid[0],gy+2.18,mid[1],0xe8e8e8,rot);
-  var clothCols=[0xff5a7a,0x22d3ee,0xffd23e,0xffffff,0x37e08b,0xff8ac2,0x2a6ad8,0xff7a3e];
-  var n=4+Math.floor(rand(0,4));
-  for(var i=0;i<n;i++){
-    var off=-len/2+0.7+i*(len-1.4)/Math.max(1,n-1);
-    var cp=expLocal(x,z,off,0,rot);
-    var cw=rand(0.55,0.95),ch=rand(0.6,1.15);
-    expBox(parts,cw,ch,0.05,cp[0],gy+2.16-ch/2,cp[1],pick(clothCols),rot+rand(-0.14,0.14));
-  }
+  /* roupa/fio: módulo 27 (item 60), tecido balançando de verdade */
 }
 function expBench(parts,x,z,rot){
   var gy=groundHeight(x,z);
@@ -939,6 +933,10 @@ function occupantSeats(car){
                               {x:0,y:0.36,z:-0.92,helmet:true,lean:0.18}];
   if(car.type==='food'||car.type==='tow')
     return[{x:-0.46,y:0.34,z:1.55,driver:true},{x:0.46,y:0.34,z:1.55}];
+  if(car.type==='truck') /* motorista na cabine alta, nao na carga (item 20) */
+    return[{x:-0.52,y:0.95,z:2.55,driver:true},{x:0.52,y:0.95,z:2.55}];
+  if(car.type==='bus') /* motorista do onibus (item 21) */
+    return[{x:-0.62,y:0.85,z:4.15,driver:true}];
   var z=car.type==='pickup'?0.62:(car.type==='sport'?-0.38:-0.22);
   return[{x:-0.42,y:0.18,z:z,driver:true},{x:0.42,y:0.18,z:z}];
 }

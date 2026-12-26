@@ -491,8 +491,8 @@ function buildCutSteps(){
       u.head.rotation.y=Math.sin(time*1.7)*0.22;
       poseTalk(rafa,time,0.7);
       if(k>0.45&&!CUT.flags.snap){CUT.flags.snap=true;playSample('crash',0.4,false,0,0,1.5,0.35);
-        playSample('horn',0.22,false,0,0,1.5,0.3);}
-      if(k>0.72&&!CUT.flags.snap2){CUT.flags.snap2=true;playSample('horn',0.22,false,0,0,1.5,0.3);}
+        if(typeof playHorn==='function')playHorn(0.3,0.22);}
+      if(k>0.72&&!CUT.flags.snap2){CUT.flags.snap2=true;if(typeof playHorn==='function')playHorn(0.3,0.22);}
     });
   /* 3 — Luna chega furiosa */
   L(2,0.65,3.6,cutCamDolly(cutW(-9.8,-4.4,3.3),cutW(-8.8,-3.4,3.0),cutW(-2.45,0.7,1.68),cutW(-2.45,0.7,1.7),0.1,52,48),

@@ -303,10 +303,14 @@ function sideShoot(){
   if(typeof WEAPONS!=='undefined')WEAPONS[SIDE.weapon].ammo--;
   SIDE.fireCd=w.rate;
   playSample('boom',0.32,false,0,0,1.7,0.22); /* estampido da amostra real, curtinho */
-  P.shake=Math.max(P.shake,SIDE.weapon==='doze'?0.34:0.12);
+  /* ITEM 30: recuo por arma com recuperação suave (módulo 24) */
+  if(typeof ecApplyRecoil==='function')ecApplyRecoil(SIDE.weapon);
+  else P.shake=Math.max(P.shake,SIDE.weapon==='doze'?0.34:0.12);
   gunshotReact(P.x,P.z);
   var dir=new THREE.Vector3();camera.getWorldDirection(dir);
-  if(!(typeof AIM!=='undefined'&&AIM.active)){
+  /* ITEM 30: tiro sai pra onde a mira balançando aponta + cone */
+  if(typeof ecShotDirection==='function')ecShotDirection(dir,SIDE.weapon);
+  else if(!(typeof AIM!=='undefined'&&AIM.active)){
     dir.x+=rand(-0.012,0.012);dir.y+=rand(-0.01,0.01);dir.z+=rand(-0.012,0.012);dir.normalize();
   }
   var origin=camera.position.clone();
@@ -337,9 +341,12 @@ function sideShoot(){
   var endT=best?bestT:Math.min(w.range,60);
   var endX=origin.x+dir.x*endT,endY=origin.y+dir.y*endT,endZ=origin.z+dir.z*endT;
   sideTracer(origin.x+dir.x*1.2,origin.y+dir.y*1.2-0.12,origin.z+dir.z*1.2,endX,endY,endZ);
-  /* clarão do disparo */
-  spawnPuff(P.x+Math.sin(P.heading)*0.8,P.y+1.45,P.z+Math.cos(P.heading)*0.8,
+  /* ITEM 29: clarão na boca da arma + cápsula ejetando (módulo 24) */
+  if(typeof ecMuzzleFlash==='function')ecMuzzleFlash(SIDE.weapon);
+  else spawnPuff(P.x+Math.sin(P.heading)*0.8,P.y+1.45,P.z+Math.cos(P.heading)*0.8,
     {color:0xffd98a,size:0.55,vy:0.4,life:0.14,opacity:0.95,additive:true,grow:1.6});
+  if(SIDE.weapon==='doze'&&typeof ecShotgunPellets==='function')
+    ecShotgunPellets(origin,dir,w.range);
   if(bestKind==='actor'){
     best.vx=(best.vx||0)+dir.x*2.2;best.vz=(best.vz||0)+dir.z*2.2;
     sideDamageActor(best,w.dmg*(best.role==='hulk'?0.55:1));
@@ -350,6 +357,7 @@ function sideShoot(){
   }else if(bestKind==='car'){
     var side=carSideFrom(best,P.x,P.z);
     applyCarDamage(best,side,w.dmg*0.55,P.x,P.z,'bullet'); /* tiro trinca/quebra o vidro (ITEM 01) */
+    if(best.mode==='parked'&&typeof carAlarm==='function')carAlarm(best); /* alarme, não buzina */
     spawnPuff(endX,endY,endZ,{color:0xffd98a,size:0.5,vy:1.2,life:0.35,opacity:0.9,additive:true,grow:1.8});
     if(best.mode==='police'){P.crimeCd=0;addWanted(2,'Você atirou numa viatura!');}
     else if(best.owner!=='player'&&Math.random()<0.5){P.crimeCd=0;addWanted(1,'Tiros em Neon Bay!');}
@@ -362,6 +370,13 @@ function sideShoot(){
     spawnPuff(endX,endY,endZ,{color:0xff8a3e,size:0.8,vy:2,life:0.5,opacity:0.95,additive:true,grow:2});
     if(best.hp<=0)explodePump(best,true);
     else toast('⛽ VAZANDO!','A bomba tá furada — sai de perto!',2000);
+  }
+  /* ITEM 29: furo/marca por material; sem alvo, marca na parede/chão */
+  if(typeof ecBulletImpact==='function'){
+    if(bestKind==='car'||bestKind==='prop'||bestKind==='pump')
+      ecBulletImpact(bestKind,best,endX,endY,endZ,dir);
+    else if(!bestKind&&typeof ecBulletMiss==='function')
+      ecBulletMiss(origin,dir,w.range);
   }
   updatePlayerHud();
 }
@@ -403,6 +418,7 @@ function actorShootAt(actor,tx,ty,tz,dt,dmg,rate){
   actor.shootCd=(rate||1.3)*rand(0.75,1.3);
   playSample('boom',0.2,false,0,0,1.8,0.18);
   var gy=actor.y+1.45*actor.scaleY;
+  if(typeof ecSpawnFlash==='function')ecSpawnFlash(actor.x,gy,actor.z,0.85,0.07); /* ITEM 29: clarão do tiro inimigo */
   var miss=rand(-1.6,1.6);
   sideTracer(actor.x,gy,actor.z,tx+miss,ty+rand(-0.4,0.6),tz+miss,0xff8a5a);
   return Math.random()<0.42;

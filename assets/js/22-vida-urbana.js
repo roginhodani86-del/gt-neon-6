@@ -820,6 +820,7 @@ function updatePedLife(dt,time){
    encosta na fachada existente — nada flutuando na calçada —
    e tem colisor fino pra ninguém atravessar o vidro.
    ============================================================ */
+var SWING_AWNINGS=[]; /* item 59 (módulo 27): toldo/plaquinha balançam no vento */
 var SHOP_DEFS=[
   {name:'PADARIA SOL',color:'#ffb03a',kind:'padaria',awn:0xffb03a},
   {name:'CAFÉ NEON',color:'#ff2e88',kind:'cafe',awn:0xff2e88},
@@ -999,6 +1000,7 @@ function buildShops(){
     awn.position.set(0,H+0.42,0.72);awn.rotation.x=0.42;awn.castShadow=true;g.add(awn);
     var awnEdge=new THREE.Mesh(new THREE.BoxGeometry(W+0.5,0.34,0.05),awningMat(def.awn));
     awnEdge.position.set(0,H+0.13,1.38);g.add(awnEdge);
+    SWING_AWNINGS.push({awn:awn,edge:awnEdge,sign:openSign,x:fx,z:c.z,phase:idx*1.37}); /* item 59 */
     /* letreiro neon com nome, fundo sólido e halo à noite */
     var signW=Math.min(W+0.6,def.name.length*0.52);
     var signBack=new THREE.Mesh(new THREE.BoxGeometry(signW+0.3,1.15,0.18),

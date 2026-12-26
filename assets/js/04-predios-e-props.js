@@ -598,7 +598,9 @@ for(var u=0;u<16;u+=(PERF.weak?2:1)){
   function lawnPatch(cx,cz,w,d,rot){
     var tex=lawnTex.clone();tex.needsUpdate=true;
     tex.repeat.set(Math.max(1,Math.round(w/9)),Math.max(1,Math.round(d/9)));
-    var geo=new THREE.PlaneGeometry(w,d,20,14);geo.rotateX(-Math.PI/2);
+    /* malha fina (~1,2 m) pra máscara recortar rua/caminho sem borrar */
+    var geo=new THREE.PlaneGeometry(w,d,clamp(Math.round(w/1.2),20,56),clamp(Math.round(d/1.2),14,42));
+    geo.rotateX(-Math.PI/2);
     var pos=geo.attributes.position,cols=new Float32Array(pos.count*4);
     var ca=Math.cos(rot||0),sa=Math.sin(rot||0);
     for(var i=0;i<pos.count;i++){
@@ -607,7 +609,11 @@ for(var u=0;u<16;u+=(PERF.weak?2:1)){
       pos.setY(i,groundHeight(wx,wz)+0.055);
       var edge=Math.min(w/2-Math.abs(lx),d/2-Math.abs(lz));
       cols[i*4]=cols[i*4+1]=cols[i*4+2]=1;
-      cols[i*4+3]=clamp(edge/3.2,0,1);
+      /* mesma máscara dos tufos: textura de grama some sobre rua,
+         caminho de pedra, driveway e concreto (antes ela drapava por
+         cima do asfalto na frente da mansão e nos canteiros da praça) */
+      var ok=(typeof grassSurfaceOK!=='function')||grassSurfaceOK(wx,wz,0.05);
+      cols[i*4+3]=ok?clamp(edge/3.2,0,1):0;
     }
     geo.setAttribute('color',new THREE.BufferAttribute(cols,4));
     geo.computeVertexNormals();
@@ -666,7 +672,7 @@ for(var u=0;u<16;u+=(PERF.weak?2:1)){
     }
     for(var f=0;f<(PERF.weak?8:(PERF.mid?14:24));f++){
       var fx=pp[0]+rand(-13,13)-perp[0]*3.1,fz=pp[1]+rand(-5,5)-perp[1]*3.1;
-      if(landOK(fx,fz))flowerData.push({x:fx,y:groundHeight(fx,fz),z:fz,s:rand(0.7,1.25),
+      if(landOK(fx,fz)&&grassSurfaceOK(fx,fz,0.25))flowerData.push({x:fx,y:groundHeight(fx,fz),z:fz,s:rand(0.7,1.25),
         col:pick([0xff2e88,0xffd23e,0xff7ab8,0xffffff,0xb04dff])});
     }
   });
@@ -697,7 +703,7 @@ for(var u=0;u<16;u+=(PERF.weak?2:1)){
   });
   for(var mf=0;mf<(PERF.weak?24:(PERF.mid?42:70));mf++){
     var mfx=MANSION.x+rand(-21,21),mfz=rand(115,131);
-    if(distMansionPath(mfx,mfz)<2.8||distHighways(mfx,mfz)<4)continue; /* flor fora do caminho */
+    if(!grassSurfaceOK(mfx,mfz,0.25))continue; /* flor só no gramado: fora de caminho, rua e concreto */
     flowerData.push({x:mfx,y:groundHeight(mfx,mfz)+0.06,z:mfz,s:rand(0.7,1.2),
       col:pick([0xff2e88,0xffd23e,0xff7ab8,0xffffff,0xb04dff])});
   }
@@ -711,6 +717,7 @@ for(var u=0;u<16;u+=(PERF.weak?2:1)){
     lawnPatch(PLAZA.x+off[0],PLAZA.z+off[1],13.5,8.6,0);
     for(var pf=0;pf<(PERF.weak?6:(PERF.mid?10:16));pf++){
       var pfx=PLAZA.x+off[0]+rand(-5.6,5.6),pfz=PLAZA.z+off[1]+rand(-3.4,3.4);
+      if(!grassSurfaceOK(pfx,pfz,0.25))continue;
       flowerData.push({x:pfx,y:groundHeight(pfx,pfz)+0.06,z:pfz,s:rand(0.65,1.1),
         col:pick([0xff2e88,0xffd23e,0xff7ab8,0xffffff])});
     }

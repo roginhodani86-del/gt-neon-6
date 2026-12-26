@@ -273,9 +273,9 @@ function updateHUD(time){
   /* context hint */
   var hint=$('hint');
   if(P.bustedTimer>0.4){/* set in police update */}
-  else if(!P.inCar&&nearestCar(4.8)){
+  else if(!P.inCar&&typeof carEnterState==='function'&&carEnterState().show&&!carEnterState().reason){
     hint.style.display='block';
-    hint.innerHTML=nearestCar(4.8)===heroCar
+    hint.innerHTML=carEnterState().car===heroCar
       ?'Aperte <b>E</b> pra pegar o <b>carro da Lúcia</b> 💗'
       :'Aperte <b>ENTRAR</b> (E) para pegar o carro';
   }else hint.style.display='none';

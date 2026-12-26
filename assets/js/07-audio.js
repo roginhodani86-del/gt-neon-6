@@ -614,6 +614,123 @@ function initAudio(){
   }catch(e){AC=null;startMenuMusic();} /* sem WebAudio a música do menu ainda toca pelo <audio> */
 }
 function blip(){/* sem som sintetizado: amostras reais ou silêncio */}
+/* ---- BUZINA nova (exceção autorizada pelo diretor só pra buzina) ----
+   Síntese ORIGINAL de buzina dual-tone de sedã moderno encorpado:
+   fundamentais 370 Hz + 440 Hz (terça menor), cada uma com harmônicos
+   2x/3x/4x/5x decrescentes, leve saturação e presença em 2–3 kHz.
+   Sem copiar/baixar áudio de nenhum jogo e sem mudar carro nenhum.
+   Segurar = som contínuo estável; toque curto = bipe limpo. */
+var hornNodes=null;
+function hornStart(vol){
+  if(!AC||hornNodes)return;
+  try{
+    resumeAudio();
+    var t=AC.currentTime;
+    var master=AC.createGain();
+    master.gain.setValueAtTime(0.0001,t);
+    master.gain.exponentialRampToValueAtTime(vol||0.42,t+0.008); /* ataque ~8ms */
+    var shaper=AC.createWaveShaper();
+    var curve=new Float32Array(256);
+    for(var i=0;i<256;i++){var v=i/128-1;curve[i]=Math.tanh(v*1.6);}
+    shaper.curve=curve;
+    var presence=AC.createBiquadFilter();presence.type='peaking';
+    presence.frequency.value=2600;presence.Q.value=0.9;presence.gain.value=5;
+    var lp=AC.createBiquadFilter();lp.type='lowpass';
+    lp.frequency.value=5200;lp.Q.value=0.4;
+    master.connect(shaper);shaper.connect(presence);presence.connect(lp);lp.connect(bgOut());
+    var oscs=[];
+    [370,440].forEach(function(f0){
+      [[1,0.55],[2,0.34],[3,0.20],[4,0.11],[5,0.06]].forEach(function(h){
+        var o=AC.createOscillator();
+        o.type=h[0]===1?'triangle':'sine';
+        o.frequency.value=f0*h[0];
+        var g=AC.createGain();g.gain.value=h[1];
+        o.connect(g);g.connect(master);o.start(t);
+        oscs.push(o);
+      });
+    });
+    hornNodes={master:master,oscs:oscs};
+  }catch(e){hornNodes=null;}
+}
+function hornStop(){
+  if(!AC||!hornNodes)return;
+  var n=hornNodes;hornNodes=null;
+  try{
+    var t=AC.currentTime;
+    n.master.gain.cancelScheduledValues(t);
+    n.master.gain.setValueAtTime(Math.max(n.master.gain.value,0.0001),t);
+    n.master.gain.exponentialRampToValueAtTime(0.0001,t+0.045); /* corte ~45ms */
+    n.oscs.forEach(function(o){try{o.stop(t+0.07);}catch(e){}});
+  }catch(e){}
+}
+function playHorn(dur,vol){
+  hornStart(vol);
+  setTimeout(hornStop,Math.round((dur||0.42)*1000));
+}
+/* ---- ALARME de carro (correção 24/12 noite, teste do diretor) ----
+   Antes o alarme era a própria buzina dual-tone disparada no soco —
+   som errado e com cara de buzina mal feita. Alarme de verdade é
+   sirene eletrônica: chirps curtos alternados (sobe/desce), envelope
+   limpo, harmônico discreto, volume contido pela distância, para
+   sozinho em ~2,6 s e tem trava por carro pra não repetir sem parar.
+   Não toca no carro da Lúcia/do jogador, nem ao entrar nele, nem em
+   destroço. Buzina continua só no botão/tecla de buzina. */
+function stopCarAlarm(car){
+  if(!car||!car._alarmNodes)return;
+  var n=car._alarmNodes;car._alarmNodes=null;
+  try{
+    var t=AC?AC.currentTime:0;
+    if(AC&&n.master){
+      n.master.gain.cancelScheduledValues(t);
+      n.master.gain.setValueAtTime(Math.max(n.master.gain.value,0.0001),t);
+      n.master.gain.exponentialRampToValueAtTime(0.0001,t+0.06);
+    }
+    n.oscs.forEach(function(o){try{o.stop(t+0.09);}catch(e){}});
+  }catch(e){}
+}
+function carAlarm(car){
+  if(!AC||!car||car.wrecked||car.burning>0)return false;
+  if(car.owner==='player'||car.mode==='player'||car.mode==='partner')return false;
+  if(typeof heroCar!=='undefined'&&car===heroCar)return false;
+  if(typeof P!=='undefined'&&P.inCar===car)return false;
+  var now=(window.performance&&performance.now)?performance.now():Date.now();
+  if(car._alarmNodes||now<(car._alarmCd||0))return false; /* já tocando / trava anti-spam */
+  var dist=(typeof P!=='undefined')?dist2d(P.x,P.z,car.x,car.z):8;
+  if(dist>58)return false; /* longe demais: nem nasce */
+  try{
+    resumeAudio();
+    car._alarmCd=now+9000;
+    var t0=AC.currentTime+0.02;
+    var vol=0.17*clamp(1.12-dist/58,0.14,1); /* contido, cai com a distância */
+    var master=AC.createGain();master.gain.value=1;
+    var bp=AC.createBiquadFilter();bp.type='bandpass';
+    bp.frequency.value=1650;bp.Q.value=0.55; /* corpo de sirene eletrônica, sem chiado cru */
+    var lp=AC.createBiquadFilter();lp.type='lowpass';
+    lp.frequency.value=dist>26?2600:4600;lp.Q.value=0.4; /* longe = abafado */
+    master.connect(bp);bp.connect(lp);lp.connect(bgOut());
+    var oscs=[];
+    /* 6 chirps alternados: sobe 1250→1880, desce 1880→1250, ~2,6 s no total */
+    for(var i=0;i<6;i++){
+      var up=i%2===0,ct=t0+i*0.43,dur=0.34;
+      [[1,1],[2,0.16]].forEach(function(h){
+        var o=AC.createOscillator();o.type='sine';
+        o.frequency.setValueAtTime((up?1250:1880)*h[0],ct);
+        o.frequency.exponentialRampToValueAtTime((up?1880:1250)*h[0],ct+dur*0.82);
+        var g=AC.createGain();
+        g.gain.setValueAtTime(0.0001,ct);
+        g.gain.exponentialRampToValueAtTime(vol*h[1],ct+0.018);
+        g.gain.setValueAtTime(vol*h[1],ct+dur-0.07);
+        g.gain.exponentialRampToValueAtTime(0.0001,ct+dur);
+        o.connect(g);g.connect(master);
+        o.start(ct);o.stop(ct+dur+0.03);
+        oscs.push(o);
+      });
+    }
+    car._alarmNodes={master:master,oscs:oscs};
+    setTimeout(function(){stopCarAlarm(car);},2850); /* para sozinho, sempre */
+    return true;
+  }catch(e){car._alarmNodes=null;return false;}
+}
 function sfx(name){
   if(!AC)return;
   if(name==='cash')playSample('cash',0.55);
@@ -623,7 +740,7 @@ function sfx(name){
   else if(name==='hurt'){/* silêncio em vez de som de IA */}
   else if(name==='star')playSample('policeradio',0.45);
   else if(name==='crash')playSample('crash',0.85,false,0,0,1,0.58); /* arquivo local cortado no 1º impacto: sem grito, sem 2ª batida */
-  else if(name==='horn')playSample('horn',0.5);
+  else if(name==='horn')playHorn(0.42,0.42); /* buzina dual-tone nova */
 }
 /* ================= SONS DE CADA TERRENO (pedido do diretor) =================
    Cada superfície soa do seu jeito, a pé e de carro:
