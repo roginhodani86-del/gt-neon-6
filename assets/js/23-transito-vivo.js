@@ -775,7 +775,16 @@ function tvSpawnWaiters(stop,n){
     mesh.position.set(x,groundHeight(x,z),z);
     mesh.rotation.y=stop.rot+rand(-0.4,0.4);
     scene.add(mesh);
-    stop.waiters.push({mesh:mesh,state:'wait',phase:rand(0,6.28),t:0});
+    var waiter={mesh:mesh,state:'wait',phase:rand(0,6.28),t:0,
+      homeX:x,homeZ:z,homeHeading:mesh.rotation.y};
+    stop.waiters.push(waiter);
+    /* registro central (módulo 28): espera viva, soco, fuga e
+       volta pro ponto — ainda pega o próximo ônibus */
+    if(typeof npcRegister==='function')npcRegister({
+      type:'passageiro-onibus',mesh:mesh,owner:waiter,idleOwned:true,
+      idleWhen:function(){return waiter.state==='wait';},
+      home:{x:x,z:z,heading:waiter.homeHeading},
+      resume:function(){waiter.state='wait';}});
   }
 }
 function tvBusPersonStep(p,dt,time,tx,tz,speed){
@@ -867,12 +876,13 @@ function tvUpdateBus(dt,time){
       stop.respawn=30;
     }
     stop.waiters.forEach(function(w){
-      if(w.state==='wait')
+      if(w.state==='wait'&&!w._npc)
         animatePerson(w.mesh,0,dt,time+w.phase);
     });
   });
   for(var i=TV.busPeople.length-1;i>=0;i--){
     var p=TV.busPeople[i];
+    if(p._npc&&p._npc.state!=='home')continue; /* apanhando/fugindo: registro manda */
     var done=false;
     if(p.state==='alight'){
       /* desce pela porta e anda pra calçada, depois some longe */
@@ -902,11 +912,26 @@ function tvBusExchange(bus,stop){
     var doorZ=bus.z-Math.sin(bus.heading)*1.35+Math.cos(bus.heading)*3.85;
     mesh.position.set(doorX,groundHeight(doorX,doorZ),doorZ);
     scene.add(mesh);
-    TV.busPeople.push({mesh:mesh,state:'alight',step:0,phase:rand(0,6.28),
-      tx:stop.x+rand(-6,6),tz:stop.z+rand(-6,6)});
+    var alighting={mesh:mesh,state:'alight',step:0,phase:rand(0,6.28),
+      tx:stop.x+rand(-6,6),tz:stop.z+rand(-6,6)};
+    TV.busPeople.push(alighting);
+    if(typeof npcRegister==='function')npcRegister({
+      type:'passageiro-onibus',mesh:mesh,owner:alighting,
+      home:{x:alighting.tx,z:alighting.tz,heading:0},
+      resume:function(){ /* chegou na calçada: encerra igual ao fluxo normal */
+        var bi=TV.busPeople.indexOf(alighting);
+        if(bi>=0)TV.busPeople.splice(bi,1);
+        scene.remove(mesh);
+      }});
   }
-  /* quem esperava sobe (até 2 por parada) */
-  var boarding=stop.waiters.splice(0,Math.min(2,stop.waiters.length));
+  /* quem esperava sobe (até 2 por parada; quem apanhou e ainda
+     não voltou pro ponto fica pro próximo ônibus) */
+  var boarding=[];
+  for(var wi=stop.waiters.length-1;wi>=0&&boarding.length<2;wi--){
+    var cand=stop.waiters[wi];
+    if(cand._npc&&cand._npc.state!=='home')continue;
+    boarding.push(stop.waiters.splice(wi,1)[0]);
+  }
   boarding.forEach(function(w){
     w.state='board';TV.busPeople.push(w);
   });
@@ -1265,6 +1290,17 @@ function tvSpawnK9(){
   scene.add(mesh);
   TV.k9={mesh:mesh,handler:handler,heading:0,speed:0,
     barkCd:rand(1,3),grabCd:0,state:'chase',phase:rand(0,6.28)};
+  /* registro central (módulo 28): K9 apanha, foge pro condutor e volta */
+  if(typeof npcRegister==='function'){
+    var k9ref=TV.k9;
+    npcRegister({type:'k9',mesh:mesh,owner:k9ref,radius:0.45,
+      home:function(){
+        var h=k9ref.handler;
+        return h?{x:h.mesh.position.x+1.2,z:h.mesh.position.z,
+          heading:h.mesh.rotation.y}
+          :{x:mesh.position.x,z:mesh.position.z,heading:0};
+      }});
+  }
   toast('🐕 CÃO POLICIAL','O K9 farejou você, sócio — corre!',2600);
   tvSound('dog',hx,hz,0.7,0.82,1.2);
 }
@@ -1281,6 +1317,7 @@ function tvUpdateK9(dt,time){
     return;
   }
   var k9=TV.k9,m=k9.mesh;
+  if(k9._npc&&k9._npc.state!=='home')return; /* apanhou: registro manda */
   var handlerAlive=k9.handler&&k9.handler.state!=='down'
     &&peds.indexOf(k9.handler)>=0;
   if(!want||!handlerAlive){

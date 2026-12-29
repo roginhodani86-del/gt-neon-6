@@ -56,6 +56,9 @@ pré-baixar 6,4 MB na abertura.
 | 25 | `25-corpo-e-carro.js` | Rodada extra 25/12/2026 LOTE 1 itens 31–40: recarga/troca de arma animada com carregador (31), esquiva+contra no soco (32), ragdoll com peso (33), ferimento progressivo (34), roupa molha/seca (35), pegada molhada (36), rastro de pneu/burnout (37), suspensão por roda nos vizinhos (38), peça caindo com física (39), farol quebra/pisca (40). Detalhe na seção do lote 1 no fim |
 | 26 | `26-cidade-viva.js` | Rodada extra 25/12/2026 LOTE 2 itens 41–50: rádio locutor/notícia do crime (41), celular do jogo sem pausar (42), modo foto filtro/pose/PNG (43), interiores loja/posto/garagem (44), casa comprável Vista Alta (45), missão por região (46), corrida de rua com apostas (47), 25 colecionáveis (48), som 3D com eco (49), mundo contínuo/streaming (50). Detalhe na seção do lote 2 no fim |
 | 27 | `27-ambiente-vivo.js` | Rodada 26/12/2026 itens 51–60: pacote de 29 sons reais novos e específicos em `assets/sfx/` (Wikimedia Commons, licenças no cabeçalho do módulo; item 51 que substituiu o ray tracing) com gatilho no mundo (passo terra/píer/lama, moeda/caixa, galo/grilo/sapo/pássaro, sino, metrô, fogo, lata, placa, varal, granizo, vento) + ciclista da orla com campainha; sombra suave em tudo (PCFSoft, penumbra, recebe/projeta por tamanho, caixa justa no PC, celular mantém degrau); iluminação global aproximada por rebote do chão/céu/neon; névoa de calor no asfalto ao meio-dia seco; poeira na terra seca; lama que gruda/espirra/deixa rastro/suja lateral e lava na água; granizo em tempestade com quique, mancha que derrete e pedestre correndo; lixo/folha/lata no vento; toldo/plaquinha das vitrines e placas penduradas balançando/rangendo; varal das 21 casas da Vila Seca com fio cedendo e roupa ondulando (pesada na chuva). ESC > Experimentais: Ambiente vivo no máximo. Nenhum som sintetizado novo |
+| 28 | `28-registro-npcs.js` | Correção 26/12/2026 (reteste do diretor: ciclista de trás pra frente, rodas a 90°, NPC novo parado e sem soco): **registro central de NPCs** — catálogo `NPC_TYPES` declara num lugar só nome/onde/movimento/função/espera/soco+reação/tiro/carro/polícia/conversa de cada tipo; `npcRegister()` registra quem nasce fora de `peds[]` (ciclista, passageiro do ônibus, paramédico, bombeiro, K9, atendente, NPC de missão secundária/regional — regional ganhou pessoa no marcador) e o registro cuida de espera viva, queda, fuga, volta ao posto e retomada sem quebrar missão/atendimento; combate (12/13) e loop (19) consultam o registro; validação reprova tipo sem movimento/espera/reação a soco. Antigos que já funcionavam (pedestre, guarda-chuva/celular/conversa em `peds[]`, policial a pé, ator, motorista, animais, sócio) mapeados como legado no catálogo. Ciclista corrigido no módulo 27 (rumo = tangente da rota, rodas no plano YZ do quadro girando no sentido do movimento, guidão na frente, sombra de contato) |
+| 29 | `29-agua-e-ceu.js` | Rodada 27/12/2026 itens 61–70: churrasqueiras do Parque do Passeio (brasa pulsando, fumaça derivando no vento, estalo real); piscina das casas ricas de Vista Alta via `POOL_SPECS` (módulo 18) ondulando com cáustica/anéis/brilho do sol e azul aceso à noite; cachoeira no lago do Parque (lâmina, névoa, espuma) + correnteza do rio (filetes rio abaixo, empurrão em quem nada); onda/espuma da praia avançando e recuando; areia molhada escurecendo com onda+maré e pé molhado marcando a areia; lens flare pela direção real do sol com fade por prédio/nuvem/eclipse (substitui o fixo do módulo 06); lua com crateras/mares + maré mexendo no nível do mar; Via Láctea + estrela cadente à noite; eclipse solar raro (1 dia em 5, meio da manhã, escurece o dia com aviso); relâmpago desenhado + clarão geral da cena. ESC > Experimentais: Água e céu no máximo. Nenhum NPC novo, nenhum som sintetizado novo |
+| 30 | `30-som-e-cidade.js` | Rodada 28/12/2026 itens 71–80: trovão com atraso/direção/grave pela distância + rolamento (gancho no 20); eco do tiro rebatendo nos prédios conforme paredes perto (gancho no disparo do 13); Doppler na sirene da polícia (gancho no 10, igual ambulância do 24); rádio com estática no portal do Túnel da Serra na rodovia norte + sinal fraco sob ponte/cânion; buzina por tipo também no carro do jogador (tom no 07, chamadores 09/12); alarme + pisca-alerta ao bater em carro parado; vitrine de vidro do banco/hospital/delegacia quebrando com estilhaço, sino real e estrela com testemunha (soco no 12, tiro no 13, batida no 30); Banco Neon norte da praça com caixa eletrônico e cofre assaltáveis canalizando perto (arma, alarme, estrela, cooldown); câmeras CCTV girando com cone que flagra assalto/procurado; Hospital Neon (cura paga) e Delegacia (fiança limpa ficha baixa) sul da praça. Gente nova registrada no catálogo do 28 (caixa-banco, seguranca-banco, enfermeiro, delegado). ESC > Experimentais: Som e cidade no máximo. Nenhum som sintetizado novo |
 
 ## Sons novos da rodada 23/12/2026 (reais, fonte livre)
 
@@ -356,3 +359,94 @@ colecionável, missão regional completa pagando, corrida ganhando e
 perdendo aposta, oponente dirigindo, região descoberta) 36/36.
 Visual, voz do locutor no aparelho, encaixe dos interiores/casa no
 terreno e FPS: só o reteste do diretor confirma.
+
+## Registro central de NPCs (módulo 28) — tabela de tipos
+
+Correção de 26/12/2026 a partir do reteste do diretor. Regra da casa:
+NPC novo só entra declarando o tipo em `NPC_TYPES` (módulo 28) com
+movimento/rota, espera viva e reação a soco — `npcValidateRegistry()`
+reprova quem faltar e o spawn grita no console. Quem nasce fora de
+`peds[]` chama `npcRegister({type, mesh, owner, home, resume})` e
+ganha queda/fuga/volta ao posto pelo registro; essencial de
+missão/atendimento nunca some nem quebra a missão. Legado = já
+funcionava no sistema próprio e ficou mapeado, sem reescrita.
+
+| Tipo | Onde | Movimento / espera | Soco → reação | Sistema |
+|---|---|---|---|---|
+| pedestre | calçadas/praia/norte | anda pela calçada até um destino | cai (ragdoll), levanta, foge ou revida | legado `peds[]` |
+| guarda-chuva | calçadas (1/3) | anda; abre na chuva, inclina no vento | sem esquiva: cai, guarda-chuva fecha, foge | legado `peds[]`+22 |
+| celular | calçadas (1/3) | anda olhando a tela acesa | distraído, sem esquiva: cai e foge | legado `peds[]`+22 |
+| conversa | praça/calçadas | dupla gesticulando 8–17s, depois anda | sem esquiva: cai; parceiro foge | legado `peds[]`+22 |
+| ciclista | volta da praça/orla | pedala pra frente, rodas no plano do quadro, campainha | cai com a bike, levanta, foge pedalando, volta à rota | registro (27+28) |
+| passageiro-onibus | pontos e porta do ônibus | espera acenando, sobe/desce andando | cai, foge, volta pro ponto e pega o próximo | registro (23+28) |
+| paramedico | ambulância na ocorrência | corre ao ferido, ajoelha e trata | cai, foge um pouco, volta a tratar | registro (24+28) |
+| bombeiro | caminhão no incêndio | corre ao fogo, joga água até apagar | cai, foge um pouco, volta a apagar | registro (24+28) |
+| condutor-k9 | 3+ estrelas a pé | patrulha/persegue com o cão | esquiva, contra-ataca, persegue | legado policial `peds[]` |
+| k9 | com o condutor | persegue, late, morde e segura | ganido, cai de lado, volta pro condutor | registro (23+28) |
+| atendente | posto/loja/garagem | no posto, olha e acena pra quem chega | cai, foge um pouco, volta pro posto | registro (26+28) |
+| missao-secundaria | marcadores numerados | no ponto, olha e acena | cai, foge um pouco, volta; missão intacta | registro (13+28) |
+| missao-regional | 1 por região | no marcador, acenando | cai, foge um pouco, volta; missão intacta | registro (28) |
+| ator-missao | cenas das secundárias | roteiro: persegue/atira/foge/rende | cambaleia, perde vida, pode cair | legado `SIDE.actors` |
+| policial-pe | patrulha/viatura | patrulha, persegue, prende | esquiva, contra-ataca, persegue | legado `peds[]` |
+| motorista | veículos do trânsito | dirige, desvia, buzina/xinga; roubado foge a pé | no carro amassa+alarme; a pé cai e foge | legado ocupantes+`peds[]` |
+| cachorro/gato | praça/calçadas/praia | fareja/anda; senta e lambe a pata | susto: foge de perto do soco | legado URBAN (22) + susto (28) |
+| pombo/rolinha | praça/praia | cisca e voa em revoada; círculo na praia | susto: levanta voo | legado URBAN (22) + susto (28) |
+| socio | segue o jogador | segue/ordens (B) | cena falada exata do diretor | legado (10/12) |
+
+## Rodada 29/12/2026 — itens 81–90 (módulo 31)
+
+Módulo novo `31-lugares-vivos.js`, etapa nova no fim do loader
+sequencial (32 etapas), tick depois do 30, `SETTINGS.placesLife`
++ item Experimentais "Lugares vivos no máximo". Base corrigida
+de 26/12 + itens 61–80: ciclista (27) e registro de NPCs
+intactos; 12 fichas novas no catálogo `NPC_TYPES` (módulo 28:
+mecanico, lavador, frentista, atendente-drive, bilheteiro, dj,
+seguranca-boate, dancarino, torcedor, piloto, estivador,
+morador-vila — 37 tipos, validação zero erro). Nenhum som
+sintetizado novo: só amostras reais existentes (metalclang,
+watertap, splashjump, cashregister, coins, radio, city, bells,
+engine). **Não publicado** sem "publica" novo do diretor.
+
+- **81 Oficina mecânico animado**: na Garagem do Júlio, carro no
+  elevador sobe/segura/desce e o mecânico solda com faísca,
+  confere e aperta (metal real), registrado.
+- **82 Lava-jato**: arco ao lado da oficina, escovas girando e
+  jato; de carro, E lava por $50 ($25 se já limpo) e zera a lama
+  do item 56 — não conserta dano (isso é oficina).
+- **83 Posto frentista/preço**: totem com preço vivo mudando
+  devagar, frentista andando bomba↔quiosque com rumo no passo;
+  de carro, E abastece pagando por litro e enche o tanque.
+- **84 Drive-thru**: prédio nordeste da praça com janela,
+  cardápio e pista; E pede o Combo Neon ($35, cura +45) sem
+  sair do carro.
+- **85 Cinema filme**: Cinema Neon leste da praça, tela com
+  filme animado em cartaz (troca de filme), cadeiras, bilheteira;
+  ingresso $40 descansa +15.
+- **86 Boate música abafada fora**: Boate Neon oeste da praça,
+  pista colorida, DJ, dançarinos e segurança; música é a
+  gravação real do rádio com filtro — fora abafada na parede,
+  dentro clara.
+- **87 Estádio torcida**: sul de Vista Alta, arquibancadas,
+  campo, traves, torcedores pulando com bandeira; gol de vez em
+  quando e a torcida explode.
+- **88 Aeroporto avião**: leste do Parque, pista seguindo o
+  terreno, torre, terminal, piloto; avião taxia, decola, voa em
+  volta e pousa com o nariz sempre no sentido do voo.
+- **89 Porto guindaste/container**: canto de Porto Alto,
+  guindaste gira e levanta container no cabo, pilhas coloridas,
+  estivador conferindo a carga.
+- **90 Vila beco/escadaria**: Vila Seca, beco entre muros com
+  varal, escadaria de 9 degraus pro mirante e moradores
+  conversando no beco.
+
+Verificação: `node --check` nos 31 módulos OK; simulação
+headless com stubs + registro real do módulo 28: 49/49 (lógica
+pura, construção, 12 tipos registrados, tick nos 10 lugares,
+avião avançando com nariz no rumo, boate abafada fora/clara
+dentro, lavar/abastecer/drive-thru/ingresso pagando e curando,
+mecânico apanhando pelo registro). Âncoras do loader = etapas
+(32). Visual, encaixe dos lugares novos no terreno, performance
+na GTX 970/celular e o ouvido do diretor: só o teste dele
+confirma.
+
+- `32-fila-visual.js` — fila visual completa (29/12): normal/roughness map gerados, ambiente PMREM por fase, bloom calibrado, vitrine planar, chuva na GPU, god rays + cone de farol, motion blur e color grading com looks. Pesado no automático seguro/Experimentais.

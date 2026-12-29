@@ -748,50 +748,148 @@ function avClothesUpdate(dt,time){
   });
 }
 
-/* ---------- ciclista da orla (causa visível do bikebell) ---------- */
+/* ---------- ciclista da orla (causa visível do bikebell) ----------
+   CORREÇÃO 26/12 (reteste do diretor): o ciclista andava DE TRÁS
+   PRA FRENTE e as rodas estavam viradas a 90°. Causas: o rumo
+   tinha um +PI sobrando e o TorusGeometry nasce no plano XY
+   (eixo Z) — sem girar, a roda fica de lado em relação ao quadro,
+   que corre no eixo Z. Agora: frente = +Z local (guidão na
+   frente, selim atrás), roda girada 90° em Y pra ficar no plano
+   YZ do quadro, girando no eixo X no sentido do deslocamento,
+   rumo = tangente exata da rota (atan2 da velocidade), pedalada
+   amarrada na velocidade e sombra de contato sob a bicicleta. */
+function avCyclistPos(ang){
+  return{x:PLAZA.x+Math.sin(ang)*52,z:PLAZA.z+Math.cos(ang)*40};
+}
+/* velocidade da rota elíptica: d/dang (sin*52, cos*40) */
+function avCyclistHeading(ang){
+  return Math.atan2(Math.cos(ang)*52,-Math.sin(ang)*40);
+}
+function avCyclistSpeed(ang,angRate){
+  var vx=Math.cos(ang)*52*angRate,vz=-Math.sin(ang)*40*angRate;
+  return Math.sqrt(vx*vx+vz*vz);
+}
+function avBikeTube(g,x1,y1,z1,x2,y2,z2,r,mat){
+  var dx=x2-x1,dy=y2-y1,dz=z2-z1;
+  var len=Math.sqrt(dx*dx+dy*dy+dz*dz);
+  var tube=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,7),mat);
+  tube.position.set((x1+x2)/2,(y1+y2)/2,(z1+z2)/2);
+  tube.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),
+    new THREE.Vector3(dx/len,dy/len,dz/len));
+  tube.castShadow=true;g.add(tube);return tube;
+}
 function avCyclistBuild(){
   if(AV.cyclist||typeof THREE==='undefined'||typeof scene==='undefined')return;
   var g=new THREE.Group();
   var frame=stdMat(0x22d3ee,0.4,0.5);
-  [-0.55,0.55].forEach(function(off){
-    var wheel=new THREE.Mesh(new THREE.TorusGeometry(0.34,0.035,8,20),stdMat(0x22242e,0.8));
-    wheel.position.set(0,0.34,off);wheel.castShadow=true;g.add(wheel);
+  var dark=stdMat(0x22242e,0.8);
+  /* sombra de contato: elipse rente ao chão, acompanha a bike */
+  var blob=new THREE.Mesh(new THREE.PlaneGeometry(0.85,1.95),
+    new THREE.MeshBasicMaterial({color:0x000000,transparent:true,
+      opacity:0.34,depthWrite:false}));
+  blob.rotation.x=-Math.PI/2;blob.position.y=0.02;blob.renderOrder=2;
+  g.add(blob);
+  /* rodas no plano do quadro (YZ), eixo X: frente +Z, trás -Z */
+  var wheels=[];
+  [0.55,-0.55].forEach(function(off){
+    var pivot=new THREE.Group();
+    pivot.position.set(0,0.34,off);g.add(pivot);
+    var tire=new THREE.Mesh(new THREE.TorusGeometry(0.34,0.035,8,22),dark);
+    tire.rotation.y=Math.PI/2; /* plano XY -> YZ, alinhado ao quadro */
+    tire.castShadow=true;pivot.add(tire);
+    for(var i=0;i<3;i++){ /* raios, giram junto com a roda */
+      var spoke=new THREE.Mesh(new THREE.BoxGeometry(0.018,0.64,0.018),
+        stdMat(0xb8c2d4,0.35,0.8));
+      spoke.rotation.x=i*Math.PI/3;pivot.add(spoke);
+    }
+    var hub=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,0.1,10),
+      stdMat(0x8a94a8,0.35,0.8));
+    hub.rotation.z=Math.PI/2;pivot.add(hub);
+    wheels.push(pivot);
   });
-  var bar=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.06,1.0),frame);
-  bar.position.y=0.72;bar.rotation.x=0.12;g.add(bar);
+  /* quadro: tubo superior, diagonal, garfo dianteiro e traseiro */
+  avBikeTube(g,0,0.86,-0.30,0,0.94,0.42,0.032,frame);   /* superior */
+  avBikeTube(g,0,0.42,-0.05,0,0.94,0.42,0.032,frame);   /* diagonal */
+  avBikeTube(g,0,0.42,-0.05,0,0.86,-0.30,0.03,frame);   /* selim */
+  avBikeTube(g,0,0.98,0.47,0,0.34,0.55,0.026,frame);    /* garfo */
+  avBikeTube(g,0,0.42,-0.05,0,0.34,-0.55,0.024,frame);  /* traseiro baixo */
+  avBikeTube(g,0,0.86,-0.30,0,0.34,-0.55,0.024,frame);  /* traseiro alto */
+  avBikeTube(g,0,0.86,-0.30,0,0.98,-0.34,0.026,dark);   /* canote */
   var seat=new THREE.Mesh(new THREE.BoxGeometry(0.22,0.07,0.3),stdMat(0x3a2a1e,0.8));
-  seat.position.set(0,0.92,-0.32);g.add(seat);
+  seat.position.set(0,1.0,-0.34);seat.castShadow=true;g.add(seat);
+  /* guidão NA FRENTE, sobre a roda dianteira */
+  var bar=new THREE.Mesh(new THREE.CylinderGeometry(0.024,0.024,0.52,8),dark);
+  bar.rotation.z=Math.PI/2;bar.position.set(0,1.04,0.47);g.add(bar);
+  [-1,1].forEach(function(sd){
+    var grip=new THREE.Mesh(new THREE.CylinderGeometry(0.032,0.032,0.13,8),
+      stdMat(0x3a2a1e,0.85));
+    grip.rotation.z=Math.PI/2;grip.position.set(sd*0.24,1.04,0.47);g.add(grip);
+  });
+  var bell=new THREE.Mesh(new THREE.SphereGeometry(0.045,10,8),
+    stdMat(0xffd23e,0.3,0.9));
+  bell.position.set(0.13,1.09,0.47);g.add(bell); /* a campainha que toca */
+  /* pedivela: pedais girando no eixo X, pernas acompanham */
+  var crank=new THREE.Group();crank.position.set(0,0.42,-0.05);g.add(crank);
+  [-1,1].forEach(function(sd){
+    var arm=new THREE.Mesh(new THREE.BoxGeometry(0.03,0.34,0.03),dark);
+    arm.position.set(sd*0.09,sd*0.085,0);crank.add(arm);
+    var pedal=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.03,0.1),dark);
+    pedal.position.set(sd*0.13,sd*0.17,0);crank.add(pedal);
+  });
+  /* ciclista olhando pra frente (+Z), tronco inclinado pro guidão */
   var torso=new THREE.Mesh(new THREE.BoxGeometry(0.36,0.62,0.24),stdMat(0xff7a3e,0.85));
-  torso.position.set(0,1.32,-0.08);torso.rotation.x=0.42;torso.castShadow=true;g.add(torso);
+  torso.position.set(0,1.38,-0.14);torso.rotation.x=0.42;torso.castShadow=true;g.add(torso);
   var head=new THREE.Mesh(new THREE.SphereGeometry(0.17,12,10),stdMat(0xd8a077,0.7));
-  head.position.set(0,1.78,0.14);g.add(head);
+  head.position.set(0,1.84,0.08);head.castShadow=true;g.add(head);
   var cap=new THREE.Mesh(new THREE.SphereGeometry(0.185,12,8,0,6.29,0,1.2),stdMat(0xff2e88,0.7));
   cap.position.copy(head.position);g.add(cap);
+  var brim=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.03,0.16),stdMat(0xff2e88,0.7));
+  brim.position.set(0,1.90,0.26);g.add(brim); /* aba do boné pra frente */
   var legs=[];
   [-1,1].forEach(function(sd){
+    var hip=new THREE.Group();hip.position.set(sd*0.14,1.02,-0.30);g.add(hip);
     var leg=new THREE.Mesh(new THREE.BoxGeometry(0.13,0.62,0.15),stdMat(0x2a3a6e,0.9));
-    leg.position.set(sd*0.14,0.72,-0.05);g.add(leg);legs.push(leg);
-    var arm=new THREE.Mesh(new THREE.BoxGeometry(0.1,0.55,0.11),stdMat(0xd8a077,0.7));
-    arm.position.set(sd*0.24,1.28,0.3);arm.rotation.x=-0.8;g.add(arm);
+    leg.position.y=-0.31;leg.castShadow=true;hip.add(leg);legs.push(hip);
+    var armMesh=new THREE.Mesh(new THREE.BoxGeometry(0.1,0.58,0.11),stdMat(0xd8a077,0.7));
+    armMesh.position.set(sd*0.24,1.34,0.22);armMesh.rotation.x=-0.85;g.add(armMesh);
   });
   scene.add(g);
-  AV.cyclist={mesh:g,legs:legs,ang:rand(0,6.28),bellCd:0};
+  AV.cyclist={mesh:g,legs:legs,wheels:wheels,crank:crank,blob:blob,
+    ang:rand(0,6.28),bellCd:0,pedalPhase:0,angRate:0.055};
+  /* registro central de NPCs (módulo 28): ciclista recebe soco,
+     cai com a bike, levanta e volta pra rota */
+  if(typeof npcRegister==='function'){
+    AV.cyclist._npc=npcRegister({type:'ciclista',mesh:g,owner:AV.cyclist,
+      home:function(){var p=avCyclistPos(AV.cyclist.ang);
+        return{x:p.x,z:p.z,heading:avCyclistHeading(AV.cyclist.ang)};},
+      resume:function(){AV.cyclist.mesh.rotation.set(0,
+        avCyclistHeading(AV.cyclist.ang),0);}});
+  }
 }
 function avCyclistUpdate(dt,time){
   avCyclistBuild();var cy=AV.cyclist;if(!cy||!P.started)return;
-  /* volta calma em volta da praça/orla */
-  cy.ang+=dt*0.055;
-  var x=PLAZA.x+Math.sin(cy.ang)*52,z=PLAZA.z+Math.cos(cy.ang)*40;
-  var gy=groundHeight(x,z);
-  cy.mesh.position.set(x,gy,z);
-  cy.mesh.rotation.y=cy.ang+Math.PI/2+Math.PI;
-  cy.legs[0].rotation.x=Math.sin(time*5.2)*0.65;
-  cy.legs[1].rotation.x=Math.sin(time*5.2+Math.PI)*0.65;
+  /* soco/fuga/volta são do registro central (módulo 28) */
+  if(cy._npc&&cy._npc.state!=='home')return;
+  cy.ang+=dt*cy.angRate;
+  var pos=avCyclistPos(cy.ang);
+  var gy=groundHeight(pos.x,pos.z);
+  cy.mesh.position.set(pos.x,gy,pos.z);
+  /* rumo = direção do deslocamento, sem inversão */
+  cy.mesh.rotation.set(0,avCyclistHeading(cy.ang),0);
+  var speed=avCyclistSpeed(cy.ang,cy.angRate);
+  /* rodas giram no sentido do movimento (topo vai pra frente) */
+  cy.wheels.forEach(function(w){w.rotation.x+=speed*dt/0.34;});
+  cy.pedalPhase+=speed*dt*2.1;
+  cy.crank.rotation.x=cy.pedalPhase;
+  cy.legs[0].rotation.x=Math.sin(cy.pedalPhase)*0.62-0.15;
+  cy.legs[1].rotation.x=Math.sin(cy.pedalPhase+Math.PI)*0.62-0.15;
+  if(cy.blob&&typeof contactShadowFactor==='function')
+    cy.blob.material.opacity=Math.min(0.6,0.34*contactShadowFactor());
   cy.bellCd-=dt;
-  var d=dist2d(P.x,P.z,x,z);
+  var d=dist2d(P.x,P.z,pos.x,pos.z);
   if(d<17&&cy.bellCd<=0){
     cy.bellCd=rand(6,13);
-    avPlay('bikebell',x,z,0.5,34,rand(0.95,1.08),0,1.3);
+    avPlay('bikebell',pos.x,pos.z,0.5,34,rand(0.95,1.08),0,1.3);
   }
 }
 

@@ -491,7 +491,9 @@ function updateSide(dt){
   });
   Object.keys(SIDE.npcs).forEach(function(k){
     var npc=SIDE.npcs[k];
-    if(npc.mesh.visible)animatePerson(npc.mesh,0,dt,elapsed);
+    /* quem está no registro central (módulo 28) tem espera viva,
+       queda, fuga e volta ao posto por lá */
+    if(npc.mesh.visible&&!npc._npc)animatePerson(npc.mesh,0,dt,elapsed);
   });
   if(!P.started||P.dead){updateSideButtons();return;}
   /* piso da Torre Neon */

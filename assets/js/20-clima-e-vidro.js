@@ -934,7 +934,7 @@ function rainStrikeBolt(){
   var near=1-clamp(dist/3400,0,1);
   RAIN.flashPattern=[0.9,0.15,0.65,0.1,0.4].map(function(v){return v*(0.35+near*0.85);});
   RAIN.flashT=0;
-  RAIN.thunderQueue.push({delay:dist/343*0.55,vol:0.25+near*0.75,rate:rand(0.85,1.05)});
+  RAIN.thunderQueue.push({delay:(typeof scThunderDelay==='function')?scThunderDelay(dist):dist/343*0.55,vol:0.25+near*0.75,rate:rand(0.85,1.05),dist:dist,ang:ang}); /* item 71: atraso/direção pela distância */
 }
 /* regra da nuvem volumetrica: PC ALTO/ULTRA raymarch cheio, MEDIO
    passos reduzidos, BAIXO/mobile ceu simplificado (vol=0) */
@@ -1090,8 +1090,16 @@ function updateRain(dt){
       var th=RAIN.thunderQueue[q];
       /* dentro do carro/mansão o trovão chega abafado (grave), igual à chuva */
       var insideTh=P.inCar||(Math.abs(P.x-MANSION.x)<MANSION.hw&&Math.abs(P.z-MANSION.z)<MANSION.hd);
-      playRealSlice('thunder',th.vol*0.9*(insideTh?0.55:1),th.rate,0,8.5,rand(-0.4,0.4),
-        insideTh?700:(th.vol>0.7?9000:2600));
+      /* item 71: longe chega grave e rolando, do lado de onde caiu */
+      var thFilter=(typeof scThunderFilter==='function')
+        ?scThunderFilter(th.dist||1200,insideTh):(insideTh?700:2600);
+      var thPan=(typeof scThunderPan==='function'&&th.ang!==undefined)
+        ?scThunderPan(th.ang,P.heading):rand(-0.4,0.4);
+      playRealSlice('thunder',th.vol*0.9*(insideTh?0.55:1),th.rate,0,8.5,thPan,thFilter);
+      if((th.dist||0)>900){ /* rolamento: segunda onda grave depois */
+        var rollVol=th.vol*0.45,rollPan=thPan;
+        setTimeout(function(){playRealSlice('thunder',rollVol,0.72,2.5,7,rollPan,600);},1400);
+      }
       RAIN.thunderQueue.splice(q,1);
     }
   }

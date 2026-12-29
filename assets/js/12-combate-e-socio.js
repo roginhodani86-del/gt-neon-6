@@ -301,6 +301,12 @@ function doPunch(){
       var d=dist2d(P.x,P.z,a.x,a.z);
       if(d<td){td=d;tgt={x:a.x,z:a.z};}
     });
+    /* registro central de NPCs (módulo 28): ciclista, atendente,
+       passageiro, equipe de emergência etc. também são alvo */
+    if(typeof npcAimTarget==='function'){
+      var reg=npcAimTarget(td);
+      if(reg){td=reg.d;tgt={x:reg.x,z:reg.z};}
+    }
     if(tgt&&!punchBlocked(tgt.x,tgt.z)){
       P.heading=Math.atan2(tgt.x-P.x,tgt.z-P.z);
       if(td>2.1){ /* passinho pra fechar a distância do golpe */
@@ -329,6 +335,8 @@ function punchBlocked(tx,tz){
 function resolvePunch(){
   if(!P.started||P.dead||P.inCar||escOpen||garageOpen||CUT.active||SAD.active)return;
   var fx=Math.sin(P.heading),fz=Math.cos(P.heading);
+  /* bicho perto do soco se assusta e foge (módulo 28) */
+  if(typeof npcScareAnimals==='function')npcScareAnimals(P.x,P.z,8);
   function inFront(x,z,maxD){
     var dx=x-P.x,dz=z-P.z,d=Math.sqrt(dx*dx+dz*dz);
     return d<maxD&&(d<0.9||(dx*fx+dz*fz)/Math.max(0.01,d)>0.18)?d:-1;
@@ -383,6 +391,18 @@ function resolvePunch(){
     var d=inFront(ped.mesh.position.x,ped.mesh.position.z,2.9);
     if(d>=0&&d<bpd){bpd=d;bestPed=ped;}
   });
+  /* NPC do registro central mais perto que o pedestre: ele apanha
+     (ciclista, guarda... atendente, passageiro, paramédico...) */
+  if(typeof npcPunchTarget==='function'){
+    var regT=npcPunchTarget(fx,fz,Math.min(2.9,bpd));
+    if(regT&&!punchBlocked(regT.e.mesh.position.x,regT.e.mesh.position.z)){
+      playSample('crash',0.48,false,0,0,1.45,0.18);
+      P.shake=Math.max(P.shake,0.28);
+      npcHit(regT.e,34,P.x,P.z,'soco');
+      crimeWitness(P.x,P.z,24,'soco');
+      return;
+    }
+  }
   if(bestPed&&!punchBlocked(bestPed.mesh.position.x,bestPed.mesh.position.z)){
     playSample('crash',0.48,false,0,0,1.45,0.18);
     P.shake=Math.max(P.shake,0.28); /* impacto sentido na câmera */
@@ -410,6 +430,7 @@ function resolvePunch(){
     }
   }
   /* prop derrubável: cone, caixa, lixeira… voa com o soco */
+  if(typeof scGlassHit==='function'&&scGlassHit(P.x,P.z,3.2,'soco'))return; /* item 77: vitrine quebra com alarme */
   if(propsPunch(fx,fz))return;
   /* carro: amassa o lado socado, balança e dispara alarme */
   var bestCar=null,bcd=3.6;
@@ -929,7 +950,7 @@ function updateNewSystems(dt,time){
   }
   hold('btnPunch','punch',function(){
     if(!P.started)return;
-    if(P.inCar&&typeof hornStart==='function')hornStart(0.42); /* segurar = buzina contínua */
+    if(P.inCar&&typeof hornStart==='function')hornStart(0.42,(typeof scHornPitch==='function')?scHornPitch(P.inCar.type):1); /* item 75 */ /* segurar = buzina contínua */
     else if(SIDE.weapon)sideShoot();
     else doPunch();
   });

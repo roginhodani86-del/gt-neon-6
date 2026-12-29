@@ -116,7 +116,7 @@ window.addEventListener('keydown',function(e){
       if(!P.inCar&&SIDE.weapon&&typeof bcStartReload==='function'&&bcStartReload()){}
       else{radioOn=!radioOn;toast(radioOn?'♪ NEON FM 98.1':'RÁDIO DESLIGADO','',1200);}
     }
-    if(e.code==='KeyH'&&!e.repeat&&typeof hornStart==='function')hornStart(0.42); /* segurar buzina */
+    if(e.code==='KeyH'&&!e.repeat&&typeof hornStart==='function')hornStart(0.42,(typeof scHornPitch==='function'&&P.inCar)?scHornPitch(P.inCar.type):1); /* item 75 */ /* segurar buzina */
   }
 });
 window.addEventListener('keyup',function(e){keys[e.code]=false;if(e.code==='KeyH'&&typeof hornStop==='function')hornStop();});

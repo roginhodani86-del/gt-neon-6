@@ -275,7 +275,11 @@ resolvePunch=function(){
     ((P.partner.position.x-P.x)*fx+(P.partner.position.z-P.z)*fz)>0.3;
   if(!partnerFront&&P.started&&!P.dead&&!P.inCar){
     var ped=bcPedInFront();
-    if(ped&&(ped._dodgeCd||0)<=elapsed&&ped.state!=='cower'&&ped.state!=='call'){
+    /* correção 26/12: guarda-chuva, celular e dupla conversando
+       NÃO esquivam — o diretor reprovou soco que não pegava neles */
+    var semEsquiva=ped&&(ped.state==='urban'||ped.urbanChat||
+      ped.urbanUmbrella||(ped.urbanPhone&&ped.urbanPhone.looking));
+    if(ped&&!semEsquiva&&(ped._dodgeCd||0)<=elapsed&&ped.state!=='cower'&&ped.state!=='call'){
       var alert=ped.state==='fight'||ped.isCop||ped.personality==='brave';
       var chance=bcDodgeChance(ped.personality,ped.isCop)*(alert?1:0.45);
       if(Math.random()<chance){

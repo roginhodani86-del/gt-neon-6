@@ -307,6 +307,7 @@ function sideShoot(){
   if(typeof ecApplyRecoil==='function')ecApplyRecoil(SIDE.weapon);
   else P.shake=Math.max(P.shake,SIDE.weapon==='doze'?0.34:0.12);
   gunshotReact(P.x,P.z);
+  if(typeof scShotEcho==='function')scShotEcho(P.x,P.z,SIDE.weapon); /* item 72: eco nos prédios + vidro de loja (77) */
   var dir=new THREE.Vector3();camera.getWorldDirection(dir);
   /* ITEM 30: tiro sai pra onde a mira balançando aponta + cone */
   if(typeof ecShotDirection==='function')ecShotDirection(dir,SIDE.weapon);
@@ -327,6 +328,11 @@ function sideShoot(){
   });
   peds.forEach(function(ped){
     if(!ped.densityOff&&ped.state!=='down')rayHit(ped.mesh.position.x,ped.mesh.position.y+1.1,ped.mesh.position.z,0.72,'ped',ped);
+  });
+  /* NPC do registro central também leva tiro e reage (módulo 28) */
+  if(typeof NPC_REG!=='undefined')NPC_REG.entities.forEach(function(e){
+    if(e.state!=='down'&&e.mesh.visible&&e.mesh.parent)
+      rayHit(e.mesh.position.x,e.mesh.position.y+1.1,e.mesh.position.z,0.72,'npc',e);
   });
   cars.forEach(function(c){
     rayHit(c.x,groundHeight(c.x,c.z)+c.dims.height*0.5,c.z,Math.max(1.1,c.dims.len*0.34),'car',c);
@@ -350,6 +356,9 @@ function sideShoot(){
   if(bestKind==='actor'){
     best.vx=(best.vx||0)+dir.x*2.2;best.vz=(best.vz||0)+dir.z*2.2;
     sideDamageActor(best,w.dmg*(best.role==='hulk'?0.55:1));
+  }else if(bestKind==='npc'){
+    if(typeof npcHit==='function')npcHit(best,w.dmg,P.x,P.z,'tiro');
+    P.crimeCd=0;addWanted(2,'Você atirou num pedestre!');
   }else if(bestKind==='ped'){
     best.hp=(best.hp===undefined?60:best.hp)-w.dmg;
     pedKnock(best,P.x,P.z,4.6);

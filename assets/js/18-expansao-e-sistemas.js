@@ -466,6 +466,7 @@ function expHouse(parts,glow,x,z,rot,w,d,h,wall,roof,opts){
     var pp=expLocal(x,z,-w/2-4.6,-1,rot);
     expBox(parts,7,0.5,5,pp[0],gy+0.25,pp[1],0xe8f2f8,rot);
     expBox(glow,6.2,0.56,4.2,pp[0],gy+0.28,pp[1],0x22b8e8,rot);
+    POOL_SPECS.push({x:pp[0],z:pp[1],y:gy+0.58,w:6.2,d:4.2,rot:rot}); /* item 62: módulo 29 anima a lâmina */
     colliders.push({x:gp[0],z:gp[1],hw:3.4,hd:d*0.44,rot:rot}); /* garagem girada junto */
   }
   if(opts.poor){
@@ -491,6 +492,7 @@ function expHouse(parts,glow,x,z,rot,w,d,h,wall,roof,opts){
 /* varal: dois postes aqui; fio caído + roupa animada no vento são do
    módulo 27 (item 60) — ele lê CLOTHESLINE_SPECS e monta o tecido vivo */
 var CLOTHESLINE_SPECS=[];
+var POOL_SPECS=[]; /* piscinas das casas ricas: módulo 29 (item 62) lê daqui */
 function expClothesline(parts,x,z,rot,len){
   CLOTHESLINE_SPECS.push({x:x,z:z,rot:rot,len:len});
   var gy=groundHeight(x,z);

@@ -470,6 +470,11 @@ function cvAttendant(opt,x,z,heading,label,color){
   }
   var a={mesh:mesh,x:x,z:z,heading:heading,phase:rand(0,6)};
   CV.attendants.push(a);
+  /* registro central (módulo 28): atendente vivo, apanha, foge
+     e volta pro posto sem fechar o atendimento */
+  if(typeof npcRegister==='function')npcRegister({
+    type:'atendente',mesh:mesh,owner:a,idleOwned:true,essential:true,
+    home:{x:x,z:z,heading:heading}});
   return a;
 }
 function cvBuildInteriors(){
@@ -962,7 +967,7 @@ function updateCidadeViva(dt,time){
   }
   /* atendentes vivos, olhando pro jogador quando perto */
   CV.attendants.forEach(function(a){
-    if(!a.mesh.visible)return;
+    if(!a.mesh.visible||a._npc)return; /* registro central cuida */
     var d=dist2d(P.x,P.z,a.x,a.z);
     if(d<26){
       animatePerson(a.mesh,0,dt,time+a.phase);

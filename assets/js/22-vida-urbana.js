@@ -643,7 +643,7 @@ function buildPedLife(){
       umb.rotation.z=0.10;
       ped.mesh.add(umb);
       var rec={ped:ped,mesh:umb,open:0,wasOpen:false};
-      ped.urbanUmbrella=rec;
+      ped.urbanUmbrella=rec;ped.npcType='guarda-chuva';
       URBAN.umbrellas.push(rec);
     }else if(i%3===1){ /* outro terço vive no celular */
       var ph=urbanPhoneMesh();
@@ -651,6 +651,7 @@ function buildPedLife(){
       ph.rotation.x=-0.55;
       ped.mesh.add(ph);
       ped.urbanPhone={mesh:ph,checkCd:rand(2,7),looking:true};
+      ped.npcType='celular';
       URBAN.phones.push(ped);
     }
   });
@@ -667,7 +668,7 @@ function buildPedLife(){
     [a,b].forEach(function(ped,k){
       var off=k===0?-0.62:0.62;
       ped.mesh.position.set(spot.x+off,groundHeight(spot.x+off,spot.z),spot.z+(k?0.25:-0.25));
-      ped.state='urban';ped.timer=rand(16,30);
+      ped.state='urban';ped.timer=rand(10,17);ped.npcType='conversa';
       ped.urbanChat={partner:k===0?b:a,spot:spot,phase:rand(0,6.28),bubble:urbanChatBubble()};
       ped.mesh.add(ped.urbanChat.bubble);
       ped.urbanChat.bubble.position.set(0,2.25,0);
@@ -703,7 +704,7 @@ function urbanPedTick(ped,dt,time){
   ped.heading+=clamp(turn,-dt*3.5,dt*3.5);
   m.rotation.y=ped.heading;
   m.position.y=groundHeight(m.position.x,m.position.z);
-  animatePerson(m,0,dt,time);
+  animatePerson(m,0.32,dt,time); /* peso trocando de pé: nunca estátua */
   /* quem fala gesticula; quem ouve balança a cabeça concordando.
      O turno troca a cada poucos segundos, com balãozinho em cima. */
   var turnLen=3.4;
@@ -797,7 +798,7 @@ function updatePedLife(dt,time){
       var a=free[i],b=free[j];
       if(dist2d(a.mesh.position.x,a.mesh.position.z,b.mesh.position.x,b.mesh.position.z)<5.5){
         [a,b].forEach(function(ped){
-          ped.state='urban';ped.timer=rand(9,18);
+          ped.state='urban';ped.timer=rand(8,14);ped.npcType='conversa';
           ped.urbanChat={partner:ped===a?b:a,phase:rand(0,6.28),bubble:urbanChatBubble()};
           ped.mesh.add(ped.urbanChat.bubble);
           ped.urbanChat.bubble.position.set(0,2.25,0);

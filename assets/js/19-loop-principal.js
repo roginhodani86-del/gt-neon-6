@@ -143,6 +143,14 @@ function frame(now){
       updateCidadeViva(dt,elapsed); /* itens 41-50: locutor, celular, foto, interiores, casa, missões regionais, corrida, colecionáveis, eco 3D, streaming */
     if(!CUT.active&&!SAD.active&&typeof updateAmbienteVivo==='function')
       updateAmbienteVivo(dt,elapsed); /* itens 51-60: sons reais, sombra suave, GI, calor, poeira, lama, granizo, vento/lixo, placa/toldo, varal */
+    if(!CUT.active&&!SAD.active&&typeof updateNPCRegistry==='function')
+      updateNPCRegistry(dt,elapsed); /* registro central de NPCs: espera viva, queda, fuga e volta ao posto */
+    if(!CUT.active&&!SAD.active&&typeof updateAguaECeu==='function')
+      updateAguaECeu(dt,elapsed); /* itens 61-70: churrasqueira, piscina, cachoeira/correnteza, onda/espuma, areia molhada, lens flare, lua/maré, estrela cadente/Via Láctea, eclipse, relâmpago */
+    if(!CUT.active&&!SAD.active&&typeof updateSomECidade==='function')
+      updateSomECidade(dt,elapsed); /* itens 71-80: trovão distante, eco do tiro, Doppler, estática no túnel, buzina por carro, alarme na batida, vidro de loja, caixa/cofre, câmera do banco, hospital/delegacia */
+    if(!CUT.active&&!SAD.active&&typeof updateLugaresVivos==='function')
+      updateLugaresVivos(dt,elapsed); /* itens 81-90: oficina, lava-jato, posto, drive-thru, cinema, boate, estádio, aeroporto, porto, vila */
     if((P.started||P.dead)&&!CUT.active&&!SAD.active)updateCamera(dt,elapsed);
     if(SIDE.cam&&P.started&&!CUT.active&&!SAD.active){
       camera.position.copy(SIDE.cam.pos);
@@ -155,6 +163,7 @@ function frame(now){
     updateMotes(dt,elapsed);
     updateFlare();
     updateHDR(dt); /* exposição automática do HDR, já com a câmera no lugar */
+    if(typeof updateFilaVisual==='function')updateFilaVisual(dt,elapsed); /* fila visual 29/12 */
     if(typeof weatherBeforeRender==='function')weatherBeforeRender(); /* ITEM 03: reflexo molhado */
     if(useComposer())composer.render();
     else renderer.render(scene,camera);

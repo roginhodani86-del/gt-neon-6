@@ -621,7 +621,7 @@ function blip(){/* sem som sintetizado: amostras reais ou silêncio */}
    Sem copiar/baixar áudio de nenhum jogo e sem mudar carro nenhum.
    Segurar = som contínuo estável; toque curto = bipe limpo. */
 var hornNodes=null;
-function hornStart(vol){
+function hornStart(vol,pitch){ /* item 75: tom por tipo de carro */
   if(!AC||hornNodes)return;
   try{
     resumeAudio();
@@ -639,7 +639,7 @@ function hornStart(vol){
     lp.frequency.value=5200;lp.Q.value=0.4;
     master.connect(shaper);shaper.connect(presence);presence.connect(lp);lp.connect(bgOut());
     var oscs=[];
-    [370,440].forEach(function(f0){
+    [370,440].forEach(function(fBase){ var f0=fBase*(pitch||1);
       [[1,0.55],[2,0.34],[3,0.20],[4,0.11],[5,0.06]].forEach(function(h){
         var o=AC.createOscillator();
         o.type=h[0]===1?'triangle':'sine';

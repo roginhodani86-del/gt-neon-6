@@ -285,7 +285,7 @@ var SETTINGS=(function(){
      do jogador (ligado por padrão; desligar volta pra otimização antiga) */
   var s={allDetailed:true,blur:true,gfx:'auto',mouseLock:true,ao:true,resolution:'auto',
     weather:'auto',rain:'auto',fog:'auto',wetReflect:true,textureQuality:'normal',parallax:'auto',
-    grassBend:'auto',leaves:'auto',rainFx:'auto',urbanLife:'auto',transitLife:'auto',emergencyLife:'auto',atmosphereLife:'auto',mobileQuality:'auto',fpsTarget:'auto',deviceMode:'auto',detail:'auto'}; /* qualidade no celular: automatico MEDIANO adaptativo e o padrao; meta de FPS no recomendado (diretor 23/12) */ /* EXPERIMENTAIS (diretor 23/12): pesado nasce no automático seguro */ /* rodada 23/12: clima (06) + textura 4K opcional DESLIGADA (07) + parallax auto (08) */
+    grassBend:'auto',leaves:'auto',rainFx:'auto',urbanLife:'auto',transitLife:'auto',emergencyLife:'auto',atmosphereLife:'auto',waterSkyLife:'auto',citySoundLife:'auto',placesLife:'auto',mobileQuality:'auto',fpsTarget:'auto',deviceMode:'auto',detail:'auto',visualLife:'auto',motionBlur:'auto',volumLight:'auto',planarShop:'auto',gpuParticles:'auto',envDynamic:'auto',bloomFx:'auto',colorLook:'neon'}; /* fila visual 29/12 */ /* qualidade no celular: automatico MEDIANO adaptativo e o padrao; meta de FPS no recomendado (diretor 23/12) */ /* EXPERIMENTAIS (diretor 23/12): pesado nasce no automático seguro */ /* rodada 23/12: clima (06) + textura 4K opcional DESLIGADA (07) + parallax auto (08) */
   if(PHOTO_MODE){s.allDetailed=true;return s;} /* print: tudo detalhado */
   try{
     var raw=window.localStorage&&window.localStorage.getItem('gtneon6-settings');
@@ -312,10 +312,15 @@ var SETTINGS=(function(){
       if(['auto','max','off'].indexOf(d.transitLife)>=0)s.transitLife=d.transitLife;
       if(['auto','max','off'].indexOf(d.emergencyLife)>=0)s.emergencyLife=d.emergencyLife;
       if(['auto','max','off'].indexOf(d.atmosphereLife)>=0)s.atmosphereLife=d.atmosphereLife; /* itens 51-60 */
+      if(['auto','max','off'].indexOf(d.waterSkyLife)>=0)s.waterSkyLife=d.waterSkyLife; /* itens 61-70 */
+      if(['auto','max','off'].indexOf(d.citySoundLife)>=0)s.citySoundLife=d.citySoundLife; /* itens 71-80 */
+      if(['auto','max','off'].indexOf(d.placesLife)>=0)s.placesLife=d.placesLife; /* itens 81-90 */
       if(['auto','leve','mediano','alta','ultra'].indexOf(d.mobileQuality)>=0)s.mobileQuality=d.mobileQuality;
       if(d.fpsTarget==='auto'||d.fpsTarget==='free'||d.fpsTarget===30||d.fpsTarget===60)s.fpsTarget=d.fpsTarget;
       if(['auto','pc','mobile'].indexOf(d.deviceMode)>=0)s.deviceMode=d.deviceMode;
       if(['auto','baixo','medio','alto','ultra'].indexOf(d.detail)>=0)s.detail=d.detail;
+      ['visualLife','motionBlur','volumLight','planarShop','gpuParticles','envDynamic','bloomFx'].forEach(function(k){if(['auto','max','off'].indexOf(d[k])>=0)s[k]=d[k];});
+      if(['neon','miami','noturno','cinema'].indexOf(d.colorLook)>=0)s.colorLook=d.colorLook;
     }
   }catch(e){}
   return s;
@@ -1055,10 +1060,10 @@ var skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:fa
     'float vnoise3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);'+
     'return mix(mix(mix(hash(i),hash(i+vec3(1.0,0.0,0.0)),f.x),mix(hash(i+vec3(0.0,1.0,0.0)),hash(i+vec3(1.0,1.0,0.0)),f.x),f.y),'+
     'mix(mix(hash(i+vec3(0.0,0.0,1.0)),hash(i+vec3(1.0,0.0,1.0)),f.x),mix(hash(i+vec3(0.0,1.0,1.0)),hash(i+vec3(1.0,1.0,1.0)),f.x),f.y),f.z);}' +
-    'float fbm3(vec3 p){float v=0.0,a=0.55;for(int i=0;i<3;i++){v+=a*vnoise3(p);p=p*2.07+vec3(13.7,7.9,5.3);a*=0.5;}return v;}' +
+    'float fbm3(vec3 p){float v=0.0,a=0.55;for(int i=0;i<4;i++){v+=a*vnoise3(p);p=p*2.07+vec3(13.7,7.9,5.3);a*=0.5;}return v;}' +
     'float cloudShape(vec3 p,float hf){'+
     'vec3 q=vec3(p.x*0.00155+uWind.x*uTime*0.0016,hf*1.35,p.z*0.00155+uWind.y*uTime*0.0016);'+
-    'float shape=fbm3(q);'+
+    'float shape=fbm3(q)-0.16*fbm3(q*3.1+7.7);' /* erosao de detalhe fino na borda (fila visual) */+
     'float th=1.08-uCover*0.78;'+
     'float dens=smoothstep(th,th+0.34,shape);'+
     'dens*=smoothstep(0.0,0.14,hf)*(1.0-smoothstep(0.52,1.0,hf));'+ /* base chata, topo redondo */
@@ -1483,7 +1488,7 @@ function applyQuality(){
   refreshHwNote();
 }
 /* composer roda se bloom OU oclusão ambiental estiverem ligados */
-function useComposer(){return !!(composer&&((bloomPass&&bloomPass.enabled)||(aoPass&&aoPass.enabled)));}
+function useComposer(){return !!(composer&&((bloomPass&&bloomPass.enabled)||(aoPass&&aoPass.enabled)||(typeof FV_POST_ON!=='undefined'&&FV_POST_ON)));}
 applyQuality(); /* aplica o nível detectado (nuvens/fog/leitura no menu) já na abertura */
 if(PERF.mobile)applyMobileStep(mobileStepIdx,'boot'); /* degrau inicial (mediano no automatico) ja valendo no menu */
 /* bateria fraca fora da tomada: PC derruba o teto; no celular o teto do

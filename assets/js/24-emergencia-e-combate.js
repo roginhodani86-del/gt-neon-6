@@ -971,7 +971,24 @@ function ecDispatch(kind,x,z,opts){
     ped:opts.ped||null,fire:opts.fire||null,crew:[],siren:null,
     prevDist:dist2d(car.x,car.z,P.x,P.z),workT:0,announced:false,
     stopX:x,stopZ:z};
-  for(var c=0;c<crewN;c++)unit.crew.push(ecCrewPerson(kind));
+  for(var c=0;c<crewN;c++){
+    var crewPerson=ecCrewPerson(kind);
+    unit.crew.push(crewPerson);
+    /* registro central (módulo 28): equipe apanha, foge e volta
+       ao trabalho sem quebrar a ocorrência */
+    if(typeof npcRegister==='function'){
+      (function(person,unitRef){
+        npcRegister({type:kind==='medical'?'paramedico':'bombeiro',
+          mesh:person.mesh,owner:person,essential:true,
+          home:function(){return{x:unitRef.car.x+1.8,z:unitRef.car.z,
+            heading:unitRef.car.heading};},
+          resume:function(){
+            person.mesh.scale.y=1;
+            if(person.state!=='in')person.state='go';
+          }});
+      })(crewPerson,unit);
+    }
+  }
   EC.units.push(unit);
   if(!unit.announced){
     unit.announced=true;
@@ -1092,6 +1109,7 @@ function ecUpdateUnits(dt,time){
     }else if(u.state==='return'){
       var allIn=true;
       u.crew.forEach(function(p){
+        if(p._npc&&p._npc.state!=='home'){allIn=false;return;}
         if(p.state==='in')return;
         var doorX=car.x+Math.cos(car.heading)*1.8;
         var doorZ=car.z-Math.sin(car.heading)*1.8;
@@ -1130,6 +1148,7 @@ function ecUnitWork(u,dt,time){
     var pz=ped?ped.mesh.position.z:u.tz;
     var treating=false;
     u.crew.forEach(function(p,ci){
+      if(p._npc&&p._npc.state!=='home')return; /* apanhou: volta já */
       if(p.state==='go'){
         var tx=px+(ci===0?0.85:-0.85),tz=pz+(ci===0?0.4:-0.5);
         if(ecCrewStep(p,dt,time,tx,tz,2.5)){p.state='treat';}
@@ -1172,6 +1191,7 @@ function ecUnitWork(u,dt,time){
     var fx=fire?fire.x:u.tx,fz=fire?fire.z:u.tz;
     var spraying=false;
     u.crew.forEach(function(p,ci){
+      if(p._npc&&p._npc.state!=='home')return; /* apanhou: volta já */
       if(p.state==='go'){
         var dx=p.mesh.position.x-fx,dz=p.mesh.position.z-fz;
         var d=Math.max(1,Math.sqrt(dx*dx+dz*dz));

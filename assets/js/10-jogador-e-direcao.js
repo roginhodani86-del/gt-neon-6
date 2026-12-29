@@ -871,7 +871,15 @@ function updatePolice(dt,time){
   /* siren audio */
   if(sampleBufs.siren&&!sirenRealGain){
     var snode=playSample('siren',0.0001,true,0.8);
-    if(snode)sirenRealGain=snode.gain;
+    if(snode){sirenRealGain=snode.gain;sirenRealGain._src=snode.src;}
   }
-  if(sirenRealGain)sirenRealGain.gain.value=lerp(sirenRealGain.gain.value,P.wanted>0?clamp(0.5-nearest*0.004,0,0.42):0,0.06);
+  if(sirenRealGain){
+    sirenRealGain.gain.value=lerp(sirenRealGain.gain.value,P.wanted>0?clamp(0.5-nearest*0.004,0,0.42):0,0.06);
+    /* item 73: Doppler — chegando aguda, passando cai o tom */
+    if(sirenRealGain._src&&typeof scSirenRate==='function'&&P.wanted>0){
+      var targetRate=scSirenRate(nearest,dt);
+      var cur=sirenRealGain._src.playbackRate.value;
+      sirenRealGain._src.playbackRate.value=lerp(cur,targetRate,0.08);
+    }
+  }
 }

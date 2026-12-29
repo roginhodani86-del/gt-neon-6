@@ -664,6 +664,7 @@ function noise2(x,z){
   var u=xf*xf*(3-2*xf),v=zf*zf*(3-2*zf);
   return lerp(lerp(hash2(xi,zi),hash2(xi+1,zi),u),lerp(hash2(xi,zi+1),hash2(xi+1,zi+1),u),v);
 }
+function fbm2(x,z){var v=0,a=0.55;for(var i=0;i<4;i++){v+=a*noise2(x,z);x=x*2.03+17.3;z=z*2.03+9.1;a*=0.5;}return v;} /* fila visual: ruido em camadas deterministico */
 /* amostras das rodovias curvas (para distância, superfície e spawn) */
 var HIGHWAY_SAMPLES=HIGHWAYS.map(function(h){
   var curve=new THREE.CatmullRomCurve3(h.pts.map(function(p){return new THREE.Vector3(p[0],0,p[1]);}),false,'catmullrom',0.5);

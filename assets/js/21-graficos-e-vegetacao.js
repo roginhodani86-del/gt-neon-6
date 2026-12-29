@@ -52,12 +52,18 @@ function refreshGraphicsEsc(){
   setVal('expTransit',SETTINGS.transitLife==='max'?'DESATIVAR':'ATIVAR');
   setVal('expEmergency',SETTINGS.emergencyLife==='max'?'DESATIVAR':'ATIVAR');
   setVal('expAtmosphere',SETTINGS.atmosphereLife==='max'?'DESATIVAR':'ATIVAR');
+  setVal('expWaterSky',SETTINGS.waterSkyLife==='max'?'DESATIVAR':'ATIVAR');
+  setVal('expCitySound',SETTINGS.citySoundLife==='max'?'DESATIVAR':'ATIVAR');
+  setVal('expPlaces',SETTINGS.placesLife==='max'?'DESATIVAR':'ATIVAR');
   [['expTexture',tier==='4k'],['expParallax',SETTINGS.parallax==='on'],
    ['expGrass',SETTINGS.grassBend==='on'],['expLeaves',SETTINGS.leaves==='on'],
    ['expUrban',SETTINGS.urbanLife==='max'],
    ['expTransit',SETTINGS.transitLife==='max'],
    ['expEmergency',SETTINGS.emergencyLife==='max'],
-   ['expAtmosphere',SETTINGS.atmosphereLife==='max']].forEach(function(p){
+   ['expAtmosphere',SETTINGS.atmosphereLife==='max'],
+   ['expWaterSky',SETTINGS.waterSkyLife==='max'],
+   ['expCitySound',SETTINGS.citySoundLife==='max'],
+   ['expPlaces',SETTINGS.placesLife==='max']].forEach(function(p){
     var el=$(p[0]);if(el)el.classList.toggle('on',!!p[1]);});
 }
 (function wireTextureEsc(){
@@ -757,7 +763,16 @@ function updateFallingLeaves(dt,t){
      apply:function(on){SETTINGS.emergencyLife=on?'max':'auto';saveSettings();refreshAll();}},
     {id:'expAtmosphere',name:'Ambiente vivo no máximo',peso:'MÉDIO · CPU/FPS',
      isOn:function(){return SETTINGS.atmosphereLife==='max';},
-     apply:function(on){SETTINGS.atmosphereLife=on?'max':'auto';saveSettings();refreshAll();}}
+     apply:function(on){SETTINGS.atmosphereLife=on?'max':'auto';saveSettings();refreshAll();}},
+    {id:'expWaterSky',name:'Água e céu no máximo',peso:'MÉDIO · CPU/FPS',
+     isOn:function(){return SETTINGS.waterSkyLife==='max';},
+     apply:function(on){SETTINGS.waterSkyLife=on?'max':'auto';saveSettings();refreshAll();}},
+    {id:'expCitySound',name:'Som e cidade no máximo',peso:'LEVE · CPU',
+     isOn:function(){return SETTINGS.citySoundLife==='max';},
+     apply:function(on){SETTINGS.citySoundLife=on?'max':'auto';saveSettings();refreshAll();}},
+    {id:'expPlaces',name:'Lugares vivos no máximo',peso:'MÉDIO · CPU',
+     isOn:function(){return SETTINGS.placesLife==='max';},
+     apply:function(on){SETTINGS.placesLife=on?'max':'auto';saveSettings();refreshAll();}}
   ];
   ITEMS.forEach(function(item){
     var btn=$(item.id);if(!btn)return;
