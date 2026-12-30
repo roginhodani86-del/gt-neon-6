@@ -410,6 +410,8 @@ function npcHit(e,damage,fromX,fromZ,kind){
   var d=Math.max(0.4,Math.sqrt(dx*dx+dz*dz));
   var power=kind==='tiro'?3.4:(kind==='carro'?6.5:5.2);
   e.state='down';
+  if(typeof startHitReaction==='function'&&npcIsPerson(e))
+    startHitReaction(e.mesh,power,dx/d>0?1:-1);
   e.timer=e.essential?rand(2.4,3.4):rand(3.2,5);
   e.vx=dx/d*power;e.vz=dz/d*power;e.vy=power*0.34;
   e.fallSide=Math.random()<0.5?-1:1;
@@ -543,6 +545,7 @@ function updateNPCRegistry(dt,time){
           u.armR.rotation.x=Math.cos(time*8.4+e.phase)*1.2*flail-0.25;
           u.legL.rotation.x=Math.sin(time*8+e.phase)*0.7*flail+0.1;
           u.legR.rotation.x=Math.cos(time*8.8+e.phase)*0.7*flail-0.08;
+          if(typeof applyHitReaction==='function')applyHitReaction(m,dt);
         }
       }
       if(e.timer<=0){

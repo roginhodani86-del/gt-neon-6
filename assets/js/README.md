@@ -490,3 +490,49 @@ headless com stubs + registro real do módulo 28: 66/66.
 **Não publicado** sem "publica" novo do diretor — o link segue
 servindo itens 1–90 + fila visual. Depois da lista (sem ordem
 nova, não adiantar): 100+ carros, 300+ sons, 5 pontos de ouro.
+
+## Acabamento 30/12/2026 — veredito do diretor (módulo 34)
+Não é item novo: sensação dos primeiros minutos. Capítulo 1 virou
+cadeia guiada curta (carro ao lado → entra → praça → oficina...),
+objetivo maior com seta de direção, distância e dica de tecla/botão,
+banner "NOVO OBJETIVO" com som real de moedas. Animação com curva
+(swing em smoothstep, braço atrasado, quadril em dois tempos, soco
+com overshoot, arrancar/frear assimétrico). Polícia sem travar:
+spawn em uma varredura só, nascimento escalonado (1 a cada 0,9 s),
+teto de 3 viaturas no mobile/fraco; trânsito/pedestre longe não
+simula. Sons reais nas ações mudas: soco=canhit, missão=coins,
+UI=cashregister (Wikimedia, licenças no módulo 27). Calibragem:
+exposição base menor, bloom mais contido, sombra de contato mais
+presente. Fluidez > beleza quando houver troca (critério dele).
+Verificação: node --check nos 34 módulos OK; simulação da cadeia
+de missões/seta/easing/teto 19/19. Não publicado sem ok dele.
+
+## Animação de pessoa 30/12/2026 — ordem do diretor
+"Não é uma curva única; estuda como o braço se move", "parece uma
+parede que anda", "muito neutras, sem contexto" e cutscene neutra.
+Pesquisa: amplitude do balanço cresce com a velocidade e ombro,
+cotovelo e punho mudam juntos (Kim et al., Appl. Sci. 2025; Graham
+& Nantel, Gait & Posture 2023); cotovelo com ROM de flexão ~29,7°
+no andar, flexiona no avanço e estende no recuo (Clin Shoulder
+Elbow 2023); correndo cotovelo ~90° (85–110° na prática); tórax
+contra-gira em relação às pernas (fase relativa 157–178°, Bruijn
+et al.), quadril entra em fase com a perna ao acelerar, sequência
+quadril→lombar→tórax; cabeça compensada e estável. Animação:
+follow-through/overlap, antecipação, easing por articulação,
+contra-rotação quadril/ombro ~5–15° no andar.
+Aplicado (módulo 05, animatePerson/gaitPose): curvas separadas por
+articulação com fase/easing próprios — ombro, cotovelo atrasado,
+quadril girando/rolando/deslocando, tronco contra-girando
+desencontrado, cabeça estável, cintura escapular subindo/projetando
+no avanço. Contexto: espera viva (respiração, troca de peso, olhar),
+intenção ao arrancar/parar (mola de tronco com overshoot) e virar
+(tronco/cabeça lideram, corpo banca), reação a soco/colisão com
+recuo, guarda e recuperação (startHitReaction, ligado em npcHit e
+pedKnock; ragdoll recua antes de debater). Cutscene (módulo 16):
+dolly em arco com smootherstep, olhar atrasado, micro-movimento
+vivo em posição/olhar/roll, pan interior com easing, fala com corpo
+respirando, sentado com peso/vibração, andar da cena com velocidade
+seguindo a curva. Roteiro, falas, duração, pulável e final triste
+intactos. Sem captura de movimento nem esqueleto completo: é
+procedural informado por biomecânica, não animação de pessoa real.
+Não publicado sem ok do diretor.

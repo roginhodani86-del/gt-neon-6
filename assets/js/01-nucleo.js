@@ -1017,7 +1017,7 @@ renderer.toneMapping=THREE.ACESFilmicToneMapping;
    quadro pro outro, nem virando a câmera de repente. Aparelho fraco
    sem bloom também ganha a adaptação (ela é só exposição, custo zero).
    Botão no menu liga/desliga; desligado desliza de volta pra fixa. */
-var HDR_BASE=0.90,HDR_MIN=0.60,HDR_MAX=1.10; /* MIN mais baixo: cena clara de verdade (lanterna/fachada/sol) fecha mais, sem escurecer o normal */
+var HDR_BASE=0.86,HDR_MIN=0.58,HDR_MAX=1.04; /* acabamento 30/12: menos estourado/lavado */ /* MIN mais baixo: cena clara de verdade (lanterna/fachada/sol) fecha mais, sem escurecer o normal */
 var hdrEnabled=(function(){
   if(PHOTO_MODE)return true; /* print sai com HDR sempre, sem ler a preferência */
   try{
@@ -1356,7 +1356,7 @@ if(qMax>=3&&PERF.bloom>0&&THREE.EffectComposer&&THREE.UnrealBloomPass&&THREE.Out
       };
       composer.addPass(aoPass);
     }
-    bloomPass=new THREE.UnrealBloomPass(new THREE.Vector2(bootSize.w,bootSize.h),Math.min(quality().bloom,PERF.bloom)*0.8,0.42,1.02);
+    bloomPass=new THREE.UnrealBloomPass(new THREE.Vector2(bootSize.w,bootSize.h),Math.min(quality().bloom,PERF.bloom)*0.62,0.38,1.06);
     composer.addPass(bloomPass);
     composer.addPass(new THREE.OutputPass());
   }catch(e){composer=null;bloomPass=null;if(window.console)console.warn('bloom',e);}

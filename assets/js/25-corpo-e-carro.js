@@ -354,10 +354,16 @@ pedKnock=function(ped,fromX,fromZ,power){
   ped._rag={power:power,spin:rand(-2.4,2.4),phase:rand(0,6.28),
     settled:false,bounces:0};
   ped.vy=Math.max(ped.vy||0,power*0.42); /* sai do chão com peso */
+  if(typeof startHitReaction==='function')
+    startHitReaction(ped.mesh,power,Math.random()<0.5?-1:1);
   if(ped.hp<=0)ped.timer=Math.max(ped.timer,9); /* caído de vez fica */
 };
 function bcRagdollPose(mesh,rag,t,downK){
   var u=mesh.userData;if(!u.armL)return;
+  /* impacto: tronco/cabeca recuam e guarda sobe antes de debater */
+  var recoil=Math.sin(Math.min(1,t/0.22)*Math.PI)*clamp(rag.power/6,0.3,1.1);
+  if(u.torso)u.torso.rotation.x=-0.38*recoil;
+  if(u.head)u.head.rotation.y=0.4*recoil;
   var flail=clamp(rag.power/6,0.3,1.15)*Math.max(0,1-t*0.55);
   var ph=rag.phase+t*9;
   u.armL.rotation.x=Math.sin(ph)*1.5*flail-0.4*downK;

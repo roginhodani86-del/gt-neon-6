@@ -583,7 +583,7 @@ function refreshEsc(){
   $('escQFill').style.width=Math.round((qIndex+1)/QUALITY.length*100)+'%';
   $('escHwVal').textContent='teto '+QUALITY[qMax].name;
   var escSideDone=Object.keys(SIDE.done).filter(function(k){return SIDE.done[k];}).length;
-  var escChapter=chapterDone?'Capítulo 1 completo':'Capítulo 1, missão '+Math.min(missionIdx+1,6)+' de 6';
+  var escChapter=chapterDone?'Capítulo 1 completo':'Capítulo 1, missão '+Math.min(missionIdx+1,7)+' de 7';
   $('escSaveInfo').textContent=escChapter+' • secundárias '+escSideDone+'/5';
   $('escChapterVal').textContent=escChapter;
   $('escSideVal').textContent=escSideDone+' de 5 feitas';

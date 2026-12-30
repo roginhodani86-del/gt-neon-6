@@ -244,26 +244,33 @@ function clearPolice(){
 var missionIdx=0,missionData={},deliveryCount=0,lastMissionDom=-1;
 var racePoints=[[-225,-2],[-15,-118],[195,-74],[272,6],[-82,158],[15,17]];
 var missions=[
-  {tag:'CAPÍTULO 1 • MISSÃO 1 — SÓCIOS',txt:'Saia da mansão e vá até a praça da fonte: o contato espera lá',target:function(){return{x:PLAZA.x,z:PLAZA.z};},
-   check:function(){return !P.inCar&&dist2d(P.x,P.z,PLAZA.x,PLAZA.z)<10;},
-   done:function(){addMoney(100);toast('CONTATO FEITO','+$100 — “Vocês dois? O xerife tá furioso.”',3200);sfx('mission');}},
-  {tag:'CAPÍTULO 1 • MISSÃO 2 — O CARRO',txt:'Pegue o esportivo da Lúcia na garagem da mansão',target:function(){return{x:heroCar.x,z:heroCar.z};},
+  /* ACABAMENTO 30/12 (veredito do diretor): nada de cair solto na mansão
+     e andar 220 m sem saber o que aprontar. Cadeia curta: carro ao lado
+     -> entra -> dirige até o contato -> oficina. Cada passo com recompensa
+     ou encrenca nova, e o objetivo sempre diz a tecla/botão. */
+  {tag:'CAPÍTULO 1 • MISSÃO 1 — SÓCIOS',txt:'Vocês fugiram do xerife e se esconderam na mansão da Lúcia. Vá até o esportivo dela, na garagem ao lado',hint:'ande até o marcador rosa',target:function(){return{x:heroCar.x,z:heroCar.z};},
+   check:function(){return dist2d(P.x,P.z,heroCar.x,heroCar.z)<5;},
+   done:function(){toast('O ESPORTIVO DA LÚCIA','“Entra. A gente tem um contato esperando na praça.”',3400);sfx('missionStart');}},
+  {tag:'CAPÍTULO 1 • MISSÃO 2 — ENTRA NO CARRO',txt:'Entre no esportivo da Lúcia',hint:'perto do carro: E ou botão ENTRAR',target:function(){return{x:heroCar.x,z:heroCar.z};},
    check:function(){return P.inCar===heroCar;},
-   done:function(){toast('QUE MÁQUINA!','Leva pra oficina trocar a placa — sem arranhar, Jason',3200);}},
-  {tag:'CAPÍTULO 1 • MISSÃO 3 — PLACA NOVA',txt:'Leve o esportivo à OFICINA pra trocar a placa (marcador)',target:function(){return{x:165,z:-63};},
+   done:function(){toast('QUE MÁQUINA!','Agora dirige até a praça da fonte — segue a seta do objetivo',3400);sfx('missionStart');}},
+  {tag:'CAPÍTULO 1 • MISSÃO 3 — O CONTATO',txt:'Dirija até a praça da fonte: o contato espera lá',hint:'segue o marcador rosa no mapa',target:function(){return{x:PLAZA.x,z:PLAZA.z};},
+   check:function(){return dist2d(P.x,P.z,PLAZA.x,PLAZA.z)<11;},
+   done:function(){addMoney(100);toast('CONTATO FEITO','+$100 — “Vocês dois? O xerife tá furioso. Troca essa placa já!”',3600);sfx('mission');}},
+  {tag:'CAPÍTULO 1 • MISSÃO 4 — PLACA NOVA',txt:'Leve o esportivo à OFICINA pra trocar a placa (marcador)',target:function(){return{x:165,z:-63};},
    check:function(){return P.inCar===heroCar&&dist2d(P.x,P.z,165,-63)<10;},
    done:function(){addMoney(600);heroCar.owner='player';P.crimeCd=0;addWanted(2,'O xerife reconheceu o carro!');toast('PLACA TROCADA','+$600 — mas o xerife viu tudo. Corre!',3200);sfx('mission');}},
-  {tag:'CAPÍTULO 1 • MISSÃO 4 — O PREJUÍZO',txt:'Colete 5 pacotes de dinheiro: é o prejuízo da porta quebrada',target:function(){
+  {tag:'CAPÍTULO 1 • MISSÃO 5 — O PREJUÍZO',txt:'Colete 5 pacotes de dinheiro: é o prejuízo da porta quebrada',target:function(){
       var best=null,bd=1e9;
       pickups.forEach(function(p){if(p.kind==='cash'&&!p.taken){var d=dist2d(P.x,P.z,p.x,p.z);if(d<bd){bd=d;best=p;}}});
       return best?{x:best.x,z:best.z}:{x:PLAZA.x,z:PLAZA.z};
     },
    check:function(){return missionData.cash>=5;},
    done:function(){addMoney(400);toast('PREJUÍZO PAGO','+$400 — Lúcia aprova. Agora some do mapa',3200);sfx('mission');}},
-  {tag:'CAPÍTULO 1 • MISSÃO 5 — FUGA',txt:'Despiste o xerife e chegue ao esconderijo na ilha-barreira',target:function(){return{x:272,z:6};},
+  {tag:'CAPÍTULO 1 • MISSÃO 6 — FUGA',txt:'Despiste o xerife e chegue ao esconderijo na ilha-barreira',target:function(){return{x:272,z:6};},
    check:function(){return dist2d(P.x,P.z,272,6)<11;},
    done:function(){addMoney(800);P.wanted=0;clearPolice();toast('SUMIU DO RADAR','+$800 — ficha limpa (por enquanto)',3000);sfx('mission');}},
-  {tag:'CAPÍTULO 1 • MISSÃO 6 — CORRIDA NEON',txt:'Último trabalho do capítulo: passe pelos checkpoints de carro, o mais rápido que puder',target:function(){var p=racePoints[Math.min(missionData.cp||0,racePoints.length-1)];return{x:p[0],z:p[1]};},
+  {tag:'CAPÍTULO 1 • MISSÃO 7 — CORRIDA NEON',txt:'Último trabalho do capítulo: passe pelos checkpoints de carro, o mais rápido que puder',target:function(){var p=racePoints[Math.min(missionData.cp||0,racePoints.length-1)];return{x:p[0],z:p[1]};},
    check:function(){
      var p=racePoints[Math.min(missionData.cp||0,racePoints.length-1)];
      /* corrida é de carro: checkpoint a pé/nadando não conta (bug testado) */
@@ -286,7 +293,7 @@ function newDelivery(){
 function startMission(i){
   missionIdx=i;missionData={cash:0,cp:0,time:0};
   if(i>=missions.length)newDelivery();
-  if(i===4){P.crimeCd=0;P.wanted=Math.max(P.wanted,3);}
+  if(i===5){P.crimeCd=0;P.wanted=Math.max(P.wanted,3);}
   if(typeof saveGame==='function')saveGame(true);
 }
 function updateMission(dt){
@@ -309,7 +316,10 @@ function updateMission(dt){
   if(elapsed-lastMissionDom>0.15){lastMissionDom=elapsed;$('objTxt').textContent=m.txt;
   document.querySelector('#objective .tag').textContent=m.tag;
   var d=Math.round(dist2d(P.x,P.z,t.x,t.z));
-  $('objDist').textContent='◆ '+d+' m'+(missionIdx===3?'  •  pacotes: '+(missionData.cash||0)+'/5':'')+(missionIdx===5?'  •  '+(missionData.cp||0)+'/'+racePoints.length+'  •  '+Math.round(missionData.time||0)+'s':'');
+  var rel=Math.atan2(t.x-P.x,t.z-P.z)-(camYaw+Math.PI);
+  while(rel>Math.PI)rel-=Math.PI*2;while(rel<-Math.PI)rel+=Math.PI*2;
+  var arrow=['↑','↗','→','↘','↓','↙','←','↖'][((Math.round(rel/(Math.PI/4))%8)+8)%8];
+  $('objDist').textContent=arrow+' '+d+' m'+(m.hint?'  •  '+m.hint:'')+(missionIdx===4?'  •  pacotes: '+(missionData.cash||0)+'/5':'')+(missionIdx===6?'  •  '+(missionData.cp||0)+'/'+racePoints.length+'  •  '+Math.round(missionData.time||0)+'s':'');
   }
   if(m.check()){
     m.done();

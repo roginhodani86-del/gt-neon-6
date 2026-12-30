@@ -20,7 +20,8 @@ function updateOnFoot(dt,time){
   var maxSpeed=(running?7.6:4.3)*(inSea?0.45:1);
   if(typeof COVER!=='undefined'&&COVER.on)maxSpeed=Math.min(maxSpeed,1.7);
   else if(typeof AIM!=='undefined'&&AIM.active)maxSpeed=Math.min(maxSpeed,2.6);
-  P.speed=lerp(P.speed,inp.mag*maxSpeed,1-Math.pow(0.0001,dt));
+  var _tgt=inp.mag*maxSpeed; /* arranca com antecipacao e freia assentando: curva, nao reta */
+  P.speed=lerp(P.speed,_tgt,1-Math.pow(_tgt>P.speed?0.004:0.0006,dt));
   if(inp.mag>0.08){
     var moveHeading=Math.atan2(inp.x,inp.y)+camYaw;
     P.heading=angleLerp(P.heading,moveHeading,1-Math.pow(0.000001,dt));
@@ -607,6 +608,7 @@ function updateTraffic(dt){
     }
     if(car.mode==='partner')return; /* sócio despistando dirige no módulo dele */
     if(car.mode!=='traffic'||car.wrecked)return;
+    if(dist2d(car.x,car.z,P.x,P.z)>175)return; /* longe: nao gasta frame; fluidez > simulacao invisivel */
     if(!car.path||!car.path.length){car.mode='parked';car.speed=0;return;} /* sem rota: estaciona, nunca quebra o frame */
     if(!car.pathSmooth)car.pathSmooth=smoothLoop(car.path);
     var pts=car.pathSmooth;
@@ -640,12 +642,14 @@ function updateTraffic(dt){
     if(dist2d(car.x,car.z,P.x,P.z)<55)updateCarFx(car,dt,0.35);
   });
 }
+var policeSpawnCd=0;
 function spawnPolice(){
+  /* ACABAMENTO 30/12: antes varria TODOS os pontos de rua ate 40x por
+     viatura, todas no mesmo frame = travamento quando a policia juntava.
+     Agora: uma varredura so, e o nascimento e escalonado no update. */
   var rp=null;
-  for(var attempt=0;attempt<40&&!rp;attempt++){
-    var ang=rand(0,Math.PI*2),d=rand(72,108);
-    rp=nearestRoadPoint(P.x+Math.sin(ang)*d,P.z+Math.cos(ang)*d,42,110);
-  }
+  var ang=rand(0,Math.PI*2),d=rand(72,108);
+  rp=nearestRoadPoint(P.x+Math.sin(ang)*d,P.z+Math.cos(ang)*d,42,110);
   if(!rp)rp=nearestRoadPoint(P.x,P.z,30,1e9)||{x:PLAZA.x,z:PLAZA.z};
   var car=addCar('police',0xffffff,rp.x,rp.z,Math.atan2(P.x-rp.x,P.z-rp.z),'police');
   police.push(car);
@@ -654,7 +658,9 @@ function updatePolice(dt,time){
   /* viatura explodida vira destroço e sai da perseguição (outra assume) */
   for(var wi=police.length-1;wi>=0;wi--)if(police[wi].wrecked)police.splice(wi,1);
   var want=[0,1,2,2,3,4,5][clamp(P.wanted,0,6)]; /* polícia mais fácil: menos viatura por estrela */
-  while(police.length<want)spawnPolice();
+  if(typeof PERF!=='undefined'&&(PERF.mobile||PERF.weak))want=Math.min(want,3); /* fluidez no aparelho dele > quantidade */
+  policeSpawnCd=Math.max(0,(policeSpawnCd||0)-dt);
+  if(police.length<want&&policeSpawnCd<=0){spawnPolice();policeSpawnCd=0.9;} /* uma por vez, sem engasgo */
   while(police.length>want){
     var c=police.pop();var i=cars.indexOf(c);if(i>=0)cars.splice(i,1);scene.remove(c.mesh);
   }

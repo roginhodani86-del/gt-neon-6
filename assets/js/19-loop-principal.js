@@ -310,7 +310,7 @@ function beginPlay(mode,save){
   if(mode==='continue'){
     toast('BEM-VINDO DE VOLTA',chapterDone?'Capítulo 1 completo — 5 missões secundárias no mapa pra ganhar grana':'Capítulo 1 continua, sócio — secundárias 01–05 nos marcadores do mapa',4200);
   }else{
-    toast('CAPÍTULO 1 — SÓCIOS','Saia da mansão e vá até a praça da fonte',4200);
+    toast('CAPÍTULO 1 — SÓCIOS','Vocês se esconderam na mansão da Lúcia. O esportivo dela tá na garagem ao lado — segue o objetivo',5200);
     sfx('mission');
   }
   saveGame(true);

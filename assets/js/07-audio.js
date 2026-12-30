@@ -741,6 +741,13 @@ function sfx(name){
   else if(name==='star')playSample('policeradio',0.45);
   else if(name==='crash')playSample('crash',0.85,false,0,0,1,0.58); /* arquivo local cortado no 1º impacto: sem grito, sem 2ª batida */
   else if(name==='horn')playHorn(0.42,0.42); /* buzina dual-tone nova */
+  /* ACABAMENTO 30/12: acoes que eram mudas ganham som REAL ja baixado
+     (Wikimedia Commons, licencas no modulo 27): soco=canhit (Gravity
+     Sound CC BY 4.0), missao nova=coins, UI=cashregister (dominio
+     publico). Nada sintetizado novo. */
+  else if(name==='punch')playSample('canhit',0.5,false,0,0,rand(0.92,1.08),0.35);
+  else if(name==='missionStart')playSample('coins',0.42);
+  else if(name==='ui')playSample('cashregister',0.30,false,0,0,1.15,0.4);
 }
 /* ================= SONS DE CADA TERRENO (pedido do diretor) =================
    Cada superfície soa do seu jeito, a pé e de carro:

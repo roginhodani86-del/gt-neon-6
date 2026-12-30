@@ -107,12 +107,30 @@ function cutCamLocal(lx,ly,lz,lookLx,lookLy,lookLz,shake,fov){
            look:new THREE.Vector3(b.x,groundHeight(CUT_CAR.x,CUT_CAR.z)+lookLy,b.z),shake:shake||0,fov:fov||55};
   };
 }
+/* camera com intencao (30/12, diretor: cutscene neutra/linear):
+   dolly acelera e freia de verdade (quintica, nao deslize), anda em
+   ARCO (ponto medio deslocado, nunca reta de trilho), o OLHAR chega
+   depois da posicao (lag de operador) e assenta com micro-overshoot.
+   Alvos ja miram rosto/tronco (GY+1,7); nunca cintura/bunda. */
+function cutEaseQuint(k){k=clamp(k,0,1);return k*k*k*(k*(k*6-15)+10);} /* smootherstep: acelera/freia sem tranco no meio */
 function cutCamDolly(p1,p2,l1,l2,shake,fov1,fov2){
+  var mx=(p1[0]+p2[0])/2,mz=(p1[2]+p2[2])/2;
+  var dx=p2[0]-p1[0],dz=p2[2]-p1[2],dl=Math.max(0.01,Math.sqrt(dx*dx+dz*dz));
+  var arc=Math.min(0.55,dl*0.10);
+  var cx=mx+(-dz/dl)*arc,cz=mz+(dx/dl)*arc,cy=(p1[1]+p2[1])/2+Math.min(0.22,dl*0.035);
   return function(k){
-    var e=cutSmooth(k);
-    return{pos:new THREE.Vector3(lerp(p1[0],p2[0],e),lerp(p1[1],p2[1],e),lerp(p1[2],p2[2],e)),
-           look:new THREE.Vector3(lerp(l1[0],l2[0],e),lerp(l1[1],l2[1],e),lerp(l1[2],l2[2],e)),
-           shake:shake||0,fov:lerp(fov1||55,fov2||fov1||55,e)};
+    var e=cutEaseQuint(k);
+    var settle=Math.sin(clamp((k-0.82)/0.18,0,1)*Math.PI)*0.012*(k>0.82?1:0);
+    var ee=e+settle;
+    var eLook=cutEaseQuint(clamp(k*1.18-0.09,0,1)); /* olhar atrasado */
+    var a=1-ee;
+    return{pos:new THREE.Vector3(a*a*p1[0]+2*a*ee*cx+ee*ee*p2[0],
+             a*a*p1[1]+2*a*ee*cy+ee*ee*p2[1],
+             a*a*p1[2]+2*a*ee*cz+ee*ee*p2[2]),
+           look:new THREE.Vector3(lerp(l1[0],l2[0],eLook),
+             lerp(l1[1],l2[1],eLook)+Math.sin(eLook*Math.PI)*0.05,
+             lerp(l1[2],l2[2],eLook)),
+           shake:shake||0,fov:lerp(fov1||55,fov2||fov1||55,cutSmooth(k))};
   };
 }
 function setCutCam(cam,time){
@@ -123,11 +141,17 @@ function setCutCam(cam,time){
     camera.position.y+=Math.sin(time*39.1+1.7)*sh*0.11;
     camera.position.z+=Math.cos(time*27.9+0.6)*sh*0.12;
   }
-  /* respiro de câmera na mão, sempre presente e discreto */
-  camera.position.x+=Math.sin(time*0.9)*0.05;
-  camera.position.y+=Math.sin(time*1.13+2)*0.04;
-  camera.lookAt(cam.look);
-  if(sh>0)camera.rotation.z+=Math.sin(time*35)*sh*0.02;
+  /* micro-movimento vivo: camadas de frequencias desencontradas na
+     posicao E no olhar (operador respirando), nunca camera morta */
+  var micro=0.035+sh*0.10;
+  camera.position.x+=Math.sin(time*0.83)*micro+Math.sin(time*2.17+1.3)*micro*0.4;
+  camera.position.y+=Math.sin(time*1.07+2)*micro*0.8+Math.sin(time*2.71)*micro*0.3;
+  camera.position.z+=Math.cos(time*0.61+0.7)*micro*0.7;
+  var look=cam.look.clone();
+  look.x+=Math.sin(time*0.47+1)*micro*0.9;
+  look.y+=Math.sin(time*0.71)*micro*0.55;
+  camera.lookAt(look);
+  camera.rotation.z+=Math.sin(time*0.53+0.4)*0.006+(sh>0?Math.sin(time*35)*sh*0.02:0);
   var fov=(cam.fov||55)*(camera.aspect<0.8?1.22:(camera.aspect<1.2?1.1:1));
   if(Math.abs(camera.fov-fov)>0.05){camera.fov=fov;camera.updateProjectionMatrix();}
 }
@@ -160,13 +184,36 @@ function poseReset(p){
   if(u.shinR)u.shinR.rotation.set(0.05,0,0);
   if(u.blob)u.blob.visible=true;
   u.torso.rotation.set(0,0,0);u.head.rotation.set(0,0,0);
-  u.punchT=1;u.hips.position.y=0.98;u.hips.position.z=0;p.rotation.x=0;p.rotation.z=0;
+  u.punchT=1;u.hitT=1;u.hips.position.set(0,0.98,0);u.hips.rotation.set(0,0,0);
+  u.torso.position.set(0,0.12,0);u.torso.scale.set(1,1,1);
+  u.armL.position.set(-0.345,0.60,0);u.armR.position.set(0.345,0.60,0);
+  p.rotation.x=0;p.rotation.z=0;
 }
 function poseTalk(p,time,amp){
-  var u=p.userData;
-  u.head.rotation.x=Math.sin(time*7.3)*0.055*(amp||1);
-  u.head.rotation.z=Math.sin(time*5.1)*0.045*(amp||1);
-  u.torso.rotation.y=Math.sin(time*3.7)*0.06*(amp||1);
+  var u=p.userData,a=amp||1;
+  /* corpo vivo falando: em pe usa a animacao corporal nova (respira,
+     troca peso); sentado mantem o assento e so respira/gesticula.
+     Bracos da cena sao preservados e ganham balanco de fala. */
+  var armL=u.armL.rotation.clone(),armR=u.armR.rotation.clone();
+  var foreL=u.foreL?u.foreL.rotation.x:0,foreR=u.foreR?u.foreR.rotation.x:0;
+  var headY=u.head.rotation.y;
+  if(u.hips.position.y>0.9&&typeof animatePerson==='function')
+    animatePerson(p,0,0.016,time);
+  else{
+    var br=Math.sin(time*1.55);
+    u.torso.scale.set(1+br*0.02,1,1+br*0.02);
+    u.torso.rotation.z=Math.sin(time*0.9)*0.02*a;
+  }
+  u.armL.rotation.copy(armL);u.armR.rotation.copy(armR);
+  u.armL.rotation.x+=Math.sin(time*4.6)*0.07*a;
+  u.armR.rotation.x+=Math.cos(time*5.3)*0.07*a;
+  if(u.foreL)u.foreL.rotation.x=foreL+Math.sin(time*6.1)*0.10*a;
+  if(u.foreR)u.foreR.rotation.x=foreR+Math.cos(time*5.7)*0.10*a;
+  u.head.rotation.y=headY+Math.sin(time*1.9)*0.05*a;
+  u.head.rotation.x+=Math.sin(time*7.3)*0.045*a;
+  u.head.rotation.z+=Math.sin(time*5.1)*0.04*a;
+  u.torso.rotation.y+=Math.sin(time*3.7)*0.05*a;
+  u.torso.rotation.x+=Math.sin(time*2.9)*0.025*a;
 }
 function placePerson(p,x,z,heading){
   p.position.set(x,groundHeight(x,z),z);p.rotation.y=heading;
@@ -180,7 +227,10 @@ function walkPerson(p,x1,z1,x2,z2,k,dt,time){
   var x=lerp(x1,x2,e),z=lerp(z1,z2,e);
   p.position.set(x,groundHeight(x,z),z);
   if(dist2d(x1,z1,x2,z2)>0.1)p.rotation.y=Math.atan2(x2-x1,z2-z1);
-  animatePerson(p,k>0.02&&k<0.98?4.6:0,dt,time);
+  /* velocidade do corpo acompanha a curva do deslocamento:
+     arranca, embala e freia assentando (pes nao patinam no easing) */
+  var deriv=6*k*(1-k)/1.5;
+  animatePerson(p,k>0.02&&k<0.98?4.6*Math.max(0.25,deriv):0,dt,time);
 }
 function buildCutProps(){
   if(CUT.sheriff)return;
@@ -348,20 +398,39 @@ function placeSeated(time,gesture){
     s.p.position.set(w.x,heroCar.mesh.position.y+0.12,w.z);
     s.p.rotation.y=heroCar.heading;s.p.rotation.x=0;
     var u=s.p.userData;
-    u.hips.position.y=0.72;
+    u.hips.position.y=0.72+Math.sin(time*9+s.lx*7)*0.008; /* vibracao da rua */
     u.legL.rotation.x=-1.32;u.legR.rotation.x=-1.32;
-    u.torso.rotation.x=0.1;
+    if(u.shinL)u.shinL.rotation.x=1.25;
+    if(u.shinR)u.shinR.rotation.x=1.25;
+    /* tronco com peso: balanca com o carro, respira, nao e bloco */
+    u.torso.rotation.x=0.1+Math.sin(time*1.55+s.lx*4)*0.02;
+    u.torso.rotation.z=Math.sin(time*1.8+s.lx*3)*0.035;
+    u.torso.rotation.y=Math.sin(time*0.7+s.lx*5)*0.04;
+    var br=1+Math.sin(time*1.55+s.lx*4)*0.02;
+    u.torso.scale.set(br,1,br);
+    u.head.rotation.x=Math.sin(time*2.3+s.lx*6)*0.03;
+    u.head.rotation.z=Math.sin(time*1.8+s.lx*3)*-0.03;
   });
   var lu=luna.userData,ru=rafa.userData;
-  lu.armL.rotation.set(-1.12,0,0.42);lu.armR.rotation.set(-1.12,0,-0.42);
-  if(CUT.steering)CUT.steering.rotation.z=Math.sin(time*1.4)*0.35;
+  var steer=Math.sin(time*1.4)*0.35;
+  lu.armL.rotation.set(-1.12+steer*0.18,0,0.42);
+  lu.armR.rotation.set(-1.12-steer*0.18,0,-0.42);
+  if(lu.foreL)lu.foreL.rotation.x=-0.35+steer*0.2;
+  if(lu.foreR)lu.foreR.rotation.x=-0.35-steer*0.2;
+  if(CUT.steering)CUT.steering.rotation.z=steer;
   if(gesture==='rafa'){
     ru.armL.rotation.set(-0.7+Math.sin(time*6.2)*0.35,0,0.7);
     ru.armR.rotation.set(-0.9+Math.cos(time*5.4)*0.4,0,-0.55);
+    if(ru.foreL)ru.foreL.rotation.x=-0.6+Math.sin(time*7.1)*0.3;
+    if(ru.foreR)ru.foreR.rotation.x=-0.6+Math.cos(time*6.6)*0.3;
+    ru.torso.rotation.y+=Math.sin(time*3.1)*0.08;
   }else if(gesture==='brace'){
     ru.armL.rotation.set(-1.35,0,0.25);ru.armR.rotation.set(-1.35,0,-0.25);
+    ru.torso.rotation.x+=0.10; /* antecipacao: encolhe no painel */
+    ru.head.rotation.x+=0.12;
   }else{
-    ru.armL.rotation.set(-0.55,0,0.3);ru.armR.rotation.set(-0.55,0,-0.3);
+    ru.armL.rotation.set(-0.55+Math.sin(time*1.9)*0.05,0,0.3);
+    ru.armR.rotation.set(-0.55+Math.cos(time*1.7)*0.05,0,-0.3);
   }
 }
 function setGlassVisible(v){
@@ -420,7 +489,9 @@ function camInterior(pan){
   /* banco de trás: cabeças/ombros em primeiro plano, painel e rua andando
      pelo para-brisa; pan desloca o olhar pra quem está falando */
   return function(k,time){
-    var p=heroLocal(Math.sin(time*0.35)*0.12,-1.92),l=heroLocal((pan||0)*1.7,1.2);
+    /* pan com easing: olhar desliza pra quem fala e assenta */
+    CUT._panSm=lerp(CUT._panSm||0,pan||0,0.045);
+    var p=heroLocal(Math.sin(time*0.35)*0.12,-1.92),l=heroLocal(CUT._panSm*1.7,1.2);
     return{pos:new THREE.Vector3(p.x,heroCar.mesh.position.y+1.98,p.z),
            look:new THREE.Vector3(l.x,heroCar.mesh.position.y+1.5,l.z),shake:0.14,fov:56};
   };

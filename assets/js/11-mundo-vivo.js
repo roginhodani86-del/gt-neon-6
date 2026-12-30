@@ -14,6 +14,7 @@
 function updatePeds(dt,time){
   peds.forEach(function(ped){
     if(ped.densityOff)return; /* cortado pelo degrau do celular */
+    if(ped.state!=='down'&&dist2d(ped.mesh.position.x,ped.mesh.position.z,P.x,P.z)>150)return; /* longe: congela, sem custo */
     var m=ped.mesh;
     if(ped.personality===undefined)ped.personality=pick(['flee','flee','caller','brave','flee','caller']);
     if(ped.hp===undefined)ped.hp=60;
@@ -182,7 +183,7 @@ function updatePickups(dt,time){
       p.taken=true;p.mesh.visible=false;p.respawn=26;
       if(p.kind==='cash'){
         var v=Math.round(rand(40,110));addMoney(v);P.cashCollected++;
-        if(missionIdx===3)missionData.cash=(missionData.cash||0)+1;
+        if(missionIdx===4)missionData.cash=(missionData.cash||0)+1;
         toast('+$'+v,'Pacote de dinheiro coletado',1300);sfx('cash');
       }else if(p.kind==='health'){
         P.health=100;toast('VIDA CHEIA','Você se recuperou',1400);sfx('cash');
