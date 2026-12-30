@@ -316,11 +316,11 @@ function doPunch(){
       }
     }
   }
-  punchCd=0.46;SIDE.fireCd=0.46;punchArm*=-1;
+  punchCd=0.54;SIDE.fireCd=0.54;punchArm*=-1;
   startPunch(P.mesh,punchArm);
   /* whoosh do braço cortando o ar + impacto no auge da extensão */
   setTimeout(function(){if(typeof playWhoosh==='function')playWhoosh(0.2,0.15,850,2400,punchArm*0.25,-punchArm*0.1);},140);
-  setTimeout(resolvePunch,228);
+  setTimeout(resolvePunch,300); /* impacto no fim da extensao medida */
 }
 /* soco não atravessa parede nem carro: testa o meio do caminho até o alvo */
 function punchBlocked(tx,tz){
