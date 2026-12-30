@@ -232,6 +232,7 @@
               <div class="expItem"><div class="expInfo"><b>Água e céu no máximo</b><span>Fumaça de churrasqueira, piscina, cachoeira, espuma da onda, Via Láctea e estrela cadente no talo (itens 61–70). No automático já vem ligado na medida do aparelho.</span><em>PESO: MÉDIO · CPU/FPS</em></div><button class="escBtn expToggle" id="expWaterSky"><span class="val">ATIVAR</span></button></div>
               <div class="expItem"><div class="expInfo"><b>Som e cidade no máximo</b><span>Eco do tiro, Doppler da sirene, estática do rádio no túnel, câmera do banco flagrando mais rápido e alarme de loja no talo (itens 71–80). No automático já vem ligado na medida do aparelho.</span><em>PESO: LEVE · CPU</em></div><button class="escBtn expToggle" id="expCitySound"><span class="val">ATIVAR</span></button></div>
               <div class="expItem"><div class="expInfo"><b>Lugares vivos no máximo</b><span>Oficina, lava-jato, posto, drive-thru, cinema, boate, estádio, aeroporto, porto e beco da vila com mais gente e movimento (itens 81–90). No automático já vem ligado na medida do aparelho.</span><em>PESO: MÉDIO · CPU</em></div><button class="escBtn expToggle" id="expPlaces"><span class="val">ATIVAR</span></button></div>
+              <div class="expItem"><div class="expInfo"><b>Final da lista no máximo</b><span>Mansão completa, elevador da torre, paraquedas, mergulho, pesca, veado, cavalo, colheitadeira, eventos e reputação no talo (itens 91–100). No automático já vem ligado na medida do aparelho.</span><em>PESO: MÉDIO · CPU</em></div><button class="escBtn expToggle" id="expFinal"><span class="val">ATIVAR</span></button></div>
               <div class="expItem"><div class="expInfo"><b>Fila visual completa</b><span>Normal map, roughness map, ambiente por fase do dia, bloom calibrado e color grading assinado (29/12). No automático já vem na medida do aparelho.</span><em>PESO: MÉDIO · GPU</em></div><button class="escBtn expToggle" id="expVisual"><span class="val">ATIVAR</span></button></div>
               <div class="expItem"><div class="expInfo"><b>Motion blur</b><span>Desfoque de movimento da câmera e da velocidade, contido pra não enjoar; HUD continua nítido.</span><em>PESO: MÉDIO · GPU</em></div><button class="escBtn expToggle" id="expMotionBlur"><span class="val">ATIVAR</span></button></div>
               <div class="expItem"><div class="expInfo"><b>Luz volumétrica completa</b><span>Feixe do sol na névoa (god rays) e cone de farol cortando a neblina à noite.</span><em>PESO: MÉDIO · GPU</em></div><button class="escBtn expToggle" id="expVolum"><span class="val">ATIVAR</span></button></div>
@@ -510,6 +511,7 @@
   <a href="assets/js/30-som-e-cidade.js" tabindex="-1"></a>
   <a href="assets/js/31-lugares-vivos.js" tabindex="-1"></a>
   <a href="assets/js/32-fila-visual.js" tabindex="-1"></a>
+  <a href="assets/js/33-final-da-lista.js" tabindex="-1"></a>
 </nav>
 
 <!-- GT NEON 6 — abertura em etapas (diretor 23/12, carregamento lento):
@@ -558,7 +560,8 @@ var STAGES=[
  ["assets/js/29-agua-e-ceu.js","Água e céu",30],
  ["assets/js/30-som-e-cidade.js","Som e cidade",28],
  ["assets/js/31-lugares-vivos.js","Lugares vivos",30],
- ["assets/js/32-fila-visual.js","Fila visual completa",34]
+ ["assets/js/32-fila-visual.js","Fila visual completa",34],
+ ["assets/js/33-final-da-lista.js","Final da lista: 91 a 100",30]
 ];
 /* URL canônica vem do HTML (#bootStageUrls), não de string solta: se o
    hospedeiro reescrever hrefs, o loader segue o href declarado. Mantém o
