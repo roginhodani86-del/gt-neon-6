@@ -55,6 +55,7 @@ function refreshGraphicsEsc(){
   setVal('expWaterSky',SETTINGS.waterSkyLife==='max'?'DESATIVAR':'ATIVAR');
   setVal('expCitySound',SETTINGS.citySoundLife==='max'?'DESATIVAR':'ATIVAR');
   setVal('expPlaces',SETTINGS.placesLife==='max'?'DESATIVAR':'ATIVAR');
+  setVal('expFinal',SETTINGS.finalLife==='max'?'DESATIVAR':'ATIVAR');
   [['expTexture',tier==='4k'],['expParallax',SETTINGS.parallax==='on'],
    ['expGrass',SETTINGS.grassBend==='on'],['expLeaves',SETTINGS.leaves==='on'],
    ['expUrban',SETTINGS.urbanLife==='max'],
@@ -63,7 +64,8 @@ function refreshGraphicsEsc(){
    ['expAtmosphere',SETTINGS.atmosphereLife==='max'],
    ['expWaterSky',SETTINGS.waterSkyLife==='max'],
    ['expCitySound',SETTINGS.citySoundLife==='max'],
-   ['expPlaces',SETTINGS.placesLife==='max']].forEach(function(p){
+   ['expPlaces',SETTINGS.placesLife==='max'],
+   ['expFinal',SETTINGS.finalLife==='max']].forEach(function(p){
     var el=$(p[0]);if(el)el.classList.toggle('on',!!p[1]);});
 }
 (function wireTextureEsc(){
@@ -772,7 +774,10 @@ function updateFallingLeaves(dt,t){
      apply:function(on){SETTINGS.citySoundLife=on?'max':'auto';saveSettings();refreshAll();}},
     {id:'expPlaces',name:'Lugares vivos no máximo',peso:'MÉDIO · CPU',
      isOn:function(){return SETTINGS.placesLife==='max';},
-     apply:function(on){SETTINGS.placesLife=on?'max':'auto';saveSettings();refreshAll();}}
+     apply:function(on){SETTINGS.placesLife=on?'max':'auto';saveSettings();refreshAll();}},
+    {id:'expFinal',name:'Final da lista no máximo',peso:'MÉDIO · CPU',
+     isOn:function(){return SETTINGS.finalLife==='max';},
+     apply:function(on){SETTINGS.finalLife=on?'max':'auto';saveSettings();refreshAll();}}
   ];
   ITEMS.forEach(function(item){
     var btn=$(item.id);if(!btn)return;

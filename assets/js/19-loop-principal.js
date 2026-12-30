@@ -151,6 +151,8 @@ function frame(now){
       updateSomECidade(dt,elapsed); /* itens 71-80: trovão distante, eco do tiro, Doppler, estática no túnel, buzina por carro, alarme na batida, vidro de loja, caixa/cofre, câmera do banco, hospital/delegacia */
     if(!CUT.active&&!SAD.active&&typeof updateLugaresVivos==='function')
       updateLugaresVivos(dt,elapsed); /* itens 81-90: oficina, lava-jato, posto, drive-thru, cinema, boate, estádio, aeroporto, porto, vila */
+    if(!CUT.active&&!SAD.active&&typeof updateFinalDaLista==='function')
+      updateFinalDaLista(dt,elapsed); /* itens 91-100: mansão, elevador, paraquedas, mergulho, pesca, veado, cavalo, colheitadeira, evento, reputação */
     if((P.started||P.dead)&&!CUT.active&&!SAD.active)updateCamera(dt,elapsed);
     if(SIDE.cam&&P.started&&!CUT.active&&!SAD.active){
       camera.position.copy(SIDE.cam.pos);

@@ -450,3 +450,43 @@ na GTX 970/celular e o ouvido do diretor: só o teste dele
 confirma.
 
 - `32-fila-visual.js` — fila visual completa (29/12): normal/roughness map gerados, ambiente PMREM por fase, bloom calibrado, vitrine planar, chuva na GPU, god rays + cone de farol, motion blur e color grading com looks. Pesado no automático seguro/Experimentais.
+
+## Rodada 30/12/2026 — itens 91–100 (módulo 33) — LISTA FECHADA 100/100
+
+Módulo novo `33-final-da-lista.js`, etapa nova no fim do loader
+sequencial (34 etapas), tick depois do 31, `SETTINGS.finalLife`
++ item Experimentais "Final da lista no máximo". Base itens
+1–90 + fila visual (32): ciclista e registro de NPCs intactos;
+8 fichas novas no catálogo `NPC_TYPES` (módulo 28:
+caseira-mansao, porteiro-elevador, instrutor-paraquedas,
+mergulhadora, pescador-pier, animal-selvagem, cavalo-rural,
+fazendeiro — 45 tipos, validação zero erro). Nenhum som
+sintetizado novo: só amostras reais existentes.
+
+- **91 Mansão completa**: closet, banheira, academia, escritório
+  e cofre na Mansão Lúcia, caseira espanando (registrada);
+  dormir cura tudo, banho dá vida/armadura, cofre paga renda.
+- **92 Elevador prédio alto**: Torre Neon de 18 andares com
+  cabine de vidro que sobe levando o jogador ao topo (porteiro).
+- **93 Paraquedas/wingsuit**: instrutor no topo entrega o equipo;
+  salto pelo vão sul, E abre o velame e plana, wingsuit rápido,
+  abre sozinho perto do chão se esquecer.
+- **94 Mergulho peixe/tesouro**: cardume animado e baú no fundo
+  da baía; mergulhar gasta fôlego, baú paga $5.000 na 1ª vez.
+- **95 Pesca no píer**: pescador registrado, linha e boia,
+  fisgada com janela pra recolher, peixe vendido na hora.
+- **96 Animal selvagem**: veado na mata pasta, alerta e foge
+  galopando com rumo no sentido do passo; registrado.
+- **97 Cavalo rural**: curral e fazendeiro; montar (E) e galopar.
+- **98 Trator/colheitadeira**: dirigir colhendo o trigo da
+  Fazenda Neon; fileira colhida paga e volta a crescer.
+- **99 Evento aleatório**: carro quebrado, carteira perdida e
+  corrida relâmpago perto do jogador, com prêmio ao resolver.
+- **100 Reputação**: ajudar sobe, crime derruba; cidade saúda ou
+  evita, preço muda, título de herói a terror de Neon Bay.
+
+Verificação: `node --check` nos 33 módulos OK; simulação
+headless com stubs + registro real do módulo 28: 66/66.
+**Não publicado** sem "publica" novo do diretor — o link segue
+servindo itens 1–90 + fila visual. Depois da lista (sem ordem
+nova, não adiantar): 100+ carros, 300+ sons, 5 pontos de ouro.

@@ -285,7 +285,7 @@ var SETTINGS=(function(){
      do jogador (ligado por padrão; desligar volta pra otimização antiga) */
   var s={allDetailed:true,blur:true,gfx:'auto',mouseLock:true,ao:true,resolution:'auto',
     weather:'auto',rain:'auto',fog:'auto',wetReflect:true,textureQuality:'normal',parallax:'auto',
-    grassBend:'auto',leaves:'auto',rainFx:'auto',urbanLife:'auto',transitLife:'auto',emergencyLife:'auto',atmosphereLife:'auto',waterSkyLife:'auto',citySoundLife:'auto',placesLife:'auto',mobileQuality:'auto',fpsTarget:'auto',deviceMode:'auto',detail:'auto',visualLife:'auto',motionBlur:'auto',volumLight:'auto',planarShop:'auto',gpuParticles:'auto',envDynamic:'auto',bloomFx:'auto',colorLook:'neon'}; /* fila visual 29/12 */ /* qualidade no celular: automatico MEDIANO adaptativo e o padrao; meta de FPS no recomendado (diretor 23/12) */ /* EXPERIMENTAIS (diretor 23/12): pesado nasce no automático seguro */ /* rodada 23/12: clima (06) + textura 4K opcional DESLIGADA (07) + parallax auto (08) */
+    grassBend:'auto',leaves:'auto',rainFx:'auto',urbanLife:'auto',transitLife:'auto',emergencyLife:'auto',atmosphereLife:'auto',waterSkyLife:'auto',citySoundLife:'auto',placesLife:'auto',finalLife:'auto',mobileQuality:'auto',fpsTarget:'auto',deviceMode:'auto',detail:'auto',visualLife:'auto',motionBlur:'auto',volumLight:'auto',planarShop:'auto',gpuParticles:'auto',envDynamic:'auto',bloomFx:'auto',colorLook:'neon'}; /* fila visual 29/12 */ /* qualidade no celular: automatico MEDIANO adaptativo e o padrao; meta de FPS no recomendado (diretor 23/12) */ /* EXPERIMENTAIS (diretor 23/12): pesado nasce no automático seguro */ /* rodada 23/12: clima (06) + textura 4K opcional DESLIGADA (07) + parallax auto (08) */
   if(PHOTO_MODE){s.allDetailed=true;return s;} /* print: tudo detalhado */
   try{
     var raw=window.localStorage&&window.localStorage.getItem('gtneon6-settings');
@@ -315,6 +315,7 @@ var SETTINGS=(function(){
       if(['auto','max','off'].indexOf(d.waterSkyLife)>=0)s.waterSkyLife=d.waterSkyLife; /* itens 61-70 */
       if(['auto','max','off'].indexOf(d.citySoundLife)>=0)s.citySoundLife=d.citySoundLife; /* itens 71-80 */
       if(['auto','max','off'].indexOf(d.placesLife)>=0)s.placesLife=d.placesLife; /* itens 81-90 */
+      if(['auto','max','off'].indexOf(d.finalLife)>=0)s.finalLife=d.finalLife; /* itens 91-100 */
       if(['auto','leve','mediano','alta','ultra'].indexOf(d.mobileQuality)>=0)s.mobileQuality=d.mobileQuality;
       if(d.fpsTarget==='auto'||d.fpsTarget==='free'||d.fpsTarget===30||d.fpsTarget===60)s.fpsTarget=d.fpsTarget;
       if(['auto','pc','mobile'].indexOf(d.deviceMode)>=0)s.deviceMode=d.deviceMode;
