@@ -166,6 +166,7 @@ function frame(now){
     updateFlare();
     updateHDR(dt); /* exposição automática do HDR, já com a câmera no lugar */
     if(typeof updateFilaVisual==='function')updateFilaVisual(dt,elapsed); /* fila visual 29/12 */
+    if(typeof updateOitoTermos==='function')updateOitoTermos(dt); /* 8 termos 30/12 */
     if(typeof weatherBeforeRender==='function')weatherBeforeRender(); /* ITEM 03: reflexo molhado */
     if(useComposer())composer.render();
     else renderer.render(scene,camera);

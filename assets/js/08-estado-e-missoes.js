@@ -214,7 +214,16 @@ function respawn(){
     heroCar.mesh.rotation.set(0,0,0);
     setTimeout(function(){toast('💗 SEGURO DA LÚCIA','O esportivo explodido foi trocado — o novo tá na mansão',3600);},600);
   }
-  if(P.inCar){P.inCar.mode='parked';P.inCar.speed=0;P.inCar=null;}
+  var bringCar=P.inCar||(P.lastCar&&!P.lastCar.wrecked&&P.lastCar!==heroCar?P.lastCar:null);
+  if(bringCar){
+    bringCar.mode='parked';bringCar.speed=0;bringCar.steer=0;bringCar.flipped=false;bringCar.rollAngle=0;bringCar.airY=0;
+    bringCar.x=MANSION.carX;bringCar.z=MANSION.carZ+8;bringCar.heading=0.7;
+    bringCar.mesh.position.set(bringCar.x,groundHeight(bringCar.x,bringCar.z),bringCar.z);
+    bringCar.mesh.rotation.set(0,bringCar.heading,0);
+    P.lastCar=bringCar;
+    setTimeout(function(){toast('🚗 TEU CARRO TÁ NA MANSÃO','Estacionado na frente, sócio',3200);},800);
+  }
+  P.inCar=null;
   P.x=MANSION.spawnX;P.z=MANSION.spawnZ;P.y=groundHeight(P.x,P.z);P.jumpY=0;P.heading=0.7;P.health=100;P.armor=Math.max(P.armor,25);
   P.speed=0;P.spinVel=0;P.shake=0; /* bug: velocidade/giro da morte vazavam pro respawn */
   P.dead=false;P.bustedTimer=0;

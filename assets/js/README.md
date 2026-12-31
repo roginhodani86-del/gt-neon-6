@@ -536,3 +536,45 @@ seguindo a curva. Roteiro, falas, duração, pulável e final triste
 intactos. Sem captura de movimento nem esqueleto completo: é
 procedural informado por biomecânica, não animação de pessoa real.
 Não publicado sem ok do diretor.
+
+## 30/12/2026 — bonecos duros, pulo, soco e carro que some (veredito dele + amigos/primos)
+Diagnóstico: amplitude do andar só abria a 3,4 m/s (NPC anda 1,1–1,9: braço
+balancava 8–13°), sem tornozelo/punho/coluna/pescoço, pé soldado na canela,
+parado reto e paralelo, pose trocando num frame, soco com snap no 1º frame,
+pulo era pose fixa instantânea. Correção: articulações novas (tornozelo,
+punho, lombar, pescoço), membros afunilados, amplitude legível no celular
+(braço 22°→49° ROM no andar do NPC), parado assimétrico com flexão mínima,
+transição suave entre estados, músculo sutil no esforço, pulo com
+antecipação/subida/ápice/queda/pouso absorvido, soco entrando em ~0,07s.
+Carro: limite do mapa não reseta mais em banda larga perto da montanha;
+reset/morte trazem o último carro pra frente da mansão com aviso; carro em
+água rasa não teleporta calado (só fundo, com aviso); marcador C do último
+carro no minimapa.
+
+## 30/12/2026 (noite) — os 8 termos da chaleira (módulo 35)
+Ordem do diretor: "Termina todossssssss". 1 Bordas arredondadas:
+malhas caixa já construídas trocam por RoundedBox seg. 1–2 com
+cache por dimensão (colisão AABB intacta); fora instanciado,
+chão/rua gigante fino, transparente e deformável. 2+4 Textura
+fotográfica real + roughness/normal reais (512px, ~1,1 MB) em
+asfalto, calçada/concreto, grama/lawn, areia, parede/pedra,
+telhado, madeira (piso/píer/caixa) e metal; procedural continua
+de reserva se o asset falhar. 3 HDRI fotográfico real 1k com
+parser Radiance próprio, PMREM, intensidade por fase (manda no
+entardecer, recua dia/noite; rebake gerado do módulo 32 não
+sobrescreve). 5 Clearcoat em vidro, piso polido e letreiro
+(além do carro). 6 PCFSoft + radius, mapa até 2048 no PC,
+caminho leve no celular. 7 Profundidade de campo própria sobre
+o depth do composer, foco no player; Experimentais, auto só PC
+forte, fraco sem. 8 ACES com fator contínuo por fase (dia
+0,95×, noite 1,06×, limitado 0,5–1,12).
+Licenças (tudo CC0, sem crédito obrigatório): texturas
+ambientCG — Asphalt011, PavingStones138, Concrete046, Grass001,
+Ground054, RoofingTiles006, Planks037A, DiamondPlate009
+(ambientcg.com, CC0 1.0); HDRI "Belfast Sunset (Pure Sky)" do
+Poly Haven (polyhaven.com, CC0), arquivo sunset-1k.hdr.
+Assets em assets/tex-real/ (25 arquivos, ~2,3 MB).
+Verificação: node --check nos 35 módulos; parser HDRI testado
+(1024×512, pico 44,5); simulação de raio/ACES/DOF. Sem GPU:
+sensação/visual/FPS só o olho do diretor confirma. Não
+publicado sem ok dele (inclui a correção bonecos/carro).

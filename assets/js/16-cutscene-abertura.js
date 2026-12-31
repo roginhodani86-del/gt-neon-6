@@ -184,9 +184,12 @@ function poseReset(p){
   if(u.shinR)u.shinR.rotation.set(0.05,0,0);
   if(u.blob)u.blob.visible=true;
   u.torso.rotation.set(0,0,0);u.head.rotation.set(0,0,0);
+  if(u.spine)u.spine.rotation.set(0,0,0);if(u.neck)u.neck.rotation.set(0,0,0);
+  if(u.ankleL)u.ankleL.rotation.set(0,0,0);if(u.ankleR)u.ankleR.rotation.set(0,0,0);
+  if(u.wristL)u.wristL.rotation.set(0,0,0);if(u.wristR)u.wristR.rotation.set(0,0,0);
   u.punchT=1;u.hitT=1;u.hips.position.set(0,0.98,0);u.hips.rotation.set(0,0,0);
   u.torso.position.set(0,0.12,0);u.torso.scale.set(1,1,1);
-  u.armL.position.set(-0.345,0.60,0);u.armR.position.set(0.345,0.60,0);
+  u.armL.position.set(-0.33,0.60,0);u.armR.position.set(0.33,0.60,0);
   p.rotation.x=0;p.rotation.z=0;
 }
 function poseTalk(p,time,amp){

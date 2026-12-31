@@ -146,6 +146,14 @@ function drawMinimap(time){
     mapCtx.arc(clamp(mx(heroCar.x),12,S-12),clamp(mz(heroCar.z),12,S-12),5.5,0,6.29);mapCtx.fill();
     mapCtx.strokeStyle='#fff';mapCtx.lineWidth=1.6;mapCtx.stroke();
   }
+  /* teu ultimo carro (ciano com C): nunca mais perder o carro sem saber onde */
+  if(P.lastCar&&P.inCar!==P.lastCar&&P.lastCar!==heroCar&&!P.lastCar.wrecked){
+    var cx3=clamp(mx(P.lastCar.x),13,S-13),cz3=clamp(mz(P.lastCar.z),13,S-13);
+    mapCtx.fillStyle='#19d3ff';mapCtx.beginPath();mapCtx.arc(cx3,cz3,8,0,6.29);mapCtx.fill();
+    mapCtx.strokeStyle='#fff';mapCtx.lineWidth=2;mapCtx.stroke();
+    mapCtx.fillStyle='#06283d';mapCtx.font='900 11px Arial';mapCtx.textAlign='center';
+    mapCtx.fillText('C',cx3,cz3+4);
+  }
   if(SIDE.supercar&&P.inCar!==SIDE.supercar){
     mapCtx.fillStyle='#ffd23e';mapCtx.beginPath();
     mapCtx.arc(clamp(mx(SIDE.supercar.x),12,S-12),clamp(mz(SIDE.supercar.z),12,S-12),6.5,0,6.29);mapCtx.fill();

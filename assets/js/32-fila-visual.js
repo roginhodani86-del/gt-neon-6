@@ -143,6 +143,7 @@ function fvApplyMaps(){
       if(!m.map||!m.map.image)return;
       var kind=(m.userData&&m.userData.parallaxKind)||null;
       if(!kind&&!m.bumpMap)return;
+      if(m.userData&&m.userData.realTex)return; /* textura real ja traz mapas (modulo 35) */
       if(m.normalMap&&m.roughnessMap)return; /* agua ja tinha */
       kind=kind||'surface';
       var key=m.map.uuid+'|'+kind;
@@ -161,6 +162,7 @@ function fvApplyMaps(){
 
 /* ---------- 4: ambiente dinamico por fase ---------- */
 function fvRebakeEnv(phaseKey){
+  if(typeof CH!=='undefined'&&CH.stats&&CH.stats.hdri)return false; /* HDRI real manda (modulo 35) */
   if(!THREE.PMREMGenerator||typeof skyMat==='undefined')return false;
   try{
     var envScene=new THREE.Scene();
@@ -529,7 +531,7 @@ function updateFilaVisual(dt,elapsed){
       scene.traverse(function(o){
         var mats=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];
         mats.forEach(function(m){
-          if(m&&m.userData&&m.userData.parallaxKind){
+          if(m&&m.userData&&m.userData.parallaxKind&&!m.userData.realTex){
             if(m.normalMap){m.normalMap.dispose();m.normalMap=null;}
             if(m.roughnessMap){m.roughnessMap.dispose();m.roughnessMap=null;}
             m.needsUpdate=true;

@@ -285,6 +285,17 @@ function makePerson(opt){
     m.castShadow=true;parent.add(m);return m;
   }
   function capGeo(r,len){return new THREE.CapsuleGeometry(r,len,4,12);}
+  /* segmento afunilado (ombro/coxa grossos -> junta fina): capsula de
+     raio constante le como tubo de boneco; perfil com taper le como membro */
+  function taperGeo(rTop,rBot,len){
+    var pts=[],seg=7;
+    for(var i=0;i<=seg;i++){
+      var t=i/seg,y=len/2-t*len;
+      var r=(rTop+(rBot-rTop)*t)*(0.72+0.28*Math.sin(Math.min(1,Math.min(t,1-t)*4)*Math.PI/2));
+      pts.push(new THREE.Vector2(Math.max(0.012,r),y));
+    }
+    return new THREE.LatheGeometry(pts,12);
+  }
   function rbox(w,h,d,r){return roundedBox(w,h,d,r||0.04);}
   var blob=makeBlob(1.25,1.25,0.56); /* contato com o chao: nada flutuando */blob.position.y=0.035;g.add(blob);
 
@@ -308,12 +319,13 @@ function makePerson(opt){
   }
 
   /* ---- torso ---- */
-  var torso=new THREE.Group();torso.position.y=0.12;hips.add(torso);
+  var spine=new THREE.Group();hips.add(spine); /* lombar: gira atrasada em relacao ao quadril */
+  var torso=new THREE.Group();torso.position.y=0.12;spine.add(torso);
   add(torso,capGeo(0.205,0.18),topMat,0,0.10,0,0,0,0,female?1.0:1.08,1,0.76);
-  add(torso,capGeo(0.24,0.40),topMat,0,0.38,0,0,0,0,1.14,1,female?0.86:0.80);
+  add(torso,taperGeo(0.235,0.19,0.62),topMat,0,0.38,0,0,0,0,1.10,1,female?0.86:0.80);
   if(female)add(torso,new THREE.SphereGeometry(0.175,16,12),topMat,0,0.42,0.09,0,0,0,1.28,0.82,0.72);
   [-1,1].forEach(function(sd){ /* ombros */
-    add(torso,new THREE.SphereGeometry(0.135,14,10),topMat,sd*0.315,0.60,0,0,0,0,1,0.92,0.95);
+    add(torso,new THREE.SphereGeometry(0.122,14,10),topMat,sd*0.30,0.60,0,0,0,0,1,0.92,0.95);
   });
   if(opt.stripe)add(torso,rbox(0.53,0.12,0.40,0.05),stdMat(opt.stripe,.75),0,0.30,0);
   add(torso,new THREE.TorusGeometry(0.125,0.034,8,20),stdMat(shadeOf(top,0.78),.8),0,0.72,0,Math.PI/2,0,0,1,0.82,1);
@@ -356,13 +368,14 @@ function makePerson(opt){
       add(torso,new THREE.TorusGeometry(0.17,0.032,8,18),stdMat(shadeOf(opt.backpack,0.7),.85),sd*0.20,0.52,-0.06,0.25,sd*0.5,0);
     });
   }
-  add(torso,new THREE.CylinderGeometry(0.082,0.10,0.22,12),skinMat,0,0.80,0); /* pescoco */
+  var neck=new THREE.Group();neck.position.y=0.78;torso.add(neck);
+  add(neck,new THREE.CylinderGeometry(0.078,0.098,0.24,12),skinMat,0,0.03,0); /* pescoco articulado */
   if(hero==='lucia')add(torso,new THREE.TorusGeometry(0.115,0.016,8,22),stdMat(0xffd23e,.28,.9),0,0.72,0.03,1.25);
   if(hero==='jason')add(torso,new THREE.TorusGeometry(0.12,0.014,8,22),stdMat(0xd8dde8,.25,.95),0,0.71,0.03,1.25);
 
   /* ---- cabeca / rosto ---- */
-  var headG=new THREE.Group();headG.position.y=0.86;torso.add(headG);
-  add(headG,new THREE.SphereGeometry(0.21,22,16),skinMat,0,0.14,0,0,0,0,0.92,1.08,0.98);
+  var headG=new THREE.Group();headG.position.y=0.08;neck.add(headG);
+  add(headG,new THREE.SphereGeometry(0.198,22,16),skinMat,0,0.14,0,0,0,0,0.92,1.08,0.98);
   add(headG,rbox(0.25,0.18,0.23,0.07),skinMat,0,0.015,0.025); /* mandibula */
   [-1,1].forEach(function(sd){
     add(headG,new THREE.SphereGeometry(0.09,12,10),skinMat,sd*0.11,0.07,0.10,0,0,0,1,0.85,0.8); /* bochecha */
@@ -465,21 +478,23 @@ function makePerson(opt){
 
   /* ---- bracos com cotovelo ---- */
   function buildArm(sd){
-    var arm=new THREE.Group();arm.position.set(sd*0.345,0.60,0);torso.add(arm);
-    add(arm,new THREE.SphereGeometry(0.125,14,10),topMat,0,-0.03,0);
-    add(arm,capGeo(0.108,0.13),topMat,0,-0.12,0); /* manga */
-    add(arm,capGeo(0.084,0.17),skinMat,0,-0.29,0);
+    var arm=new THREE.Group();arm.position.set(sd*0.33,0.60,0);torso.add(arm);
+    add(arm,new THREE.SphereGeometry(0.118,14,10),topMat,0,-0.03,0);
+    var sleeveM=add(arm,taperGeo(0.112,0.088,0.24),topMat,0,-0.13,0); /* manga afunilando */
+    var upperM=add(arm,taperGeo(0.086,0.066,0.24),skinMat,0,-0.31,0); /* biceps: volume responde ao esforco */
     var fore=new THREE.Group();fore.position.y=-0.42;fore.rotation.x=-0.16;arm.add(fore);
-    add(fore,capGeo(0.074,0.22),skinMat,0,-0.16,0);
-    add(fore,new THREE.SphereGeometry(0.086,12,10),skinMat,0,-0.40,0.01,0,0,0,0.85,1.15,0.95); /* mao */
-    add(fore,rbox(0.11,0.10,0.055,0.025),skinMat,0,-0.48,0.03);
-    add(fore,new THREE.SphereGeometry(0.033,8,8),skinMat,-sd*0.062,-0.42,0.055);
+    add(fore,new THREE.SphereGeometry(0.066,10,8),skinMat,0,0,0); /* cotovelo */
+    var foreM=add(fore,taperGeo(0.076,0.052,0.34),skinMat,0,-0.17,0); /* antebraco: grosso no cotovelo, fino no punho */
+    var wrist=new THREE.Group();wrist.position.y=-0.36;fore.add(wrist); /* punho articulado */
+    add(wrist,new THREE.SphereGeometry(0.082,12,10),skinMat,0,-0.05,0.01,0,0,0,0.82,1.18,0.92); /* mao */
+    add(wrist,rbox(0.105,0.10,0.052,0.025),skinMat,0,-0.13,0.03);
+    add(wrist,new THREE.SphereGeometry(0.032,8,8),skinMat,-sd*0.06,-0.07,0.055);
     if(hero==='jason'&&sd<0){
       add(fore,new THREE.TorusGeometry(0.085,0.026,8,18),darkMat,0,-0.31,0,Math.PI/2);
       add(fore,new THREE.CylinderGeometry(0.052,0.052,0.03,14),stdMat(0x9be7ff,.2,.7),0,-0.31,0.075,Math.PI/2);
     }
     if(hero==='lucia'&&sd>0)add(fore,new THREE.TorusGeometry(0.082,0.018,8,18),stdMat(0xffd23e,.3,.9),0,-0.33,0,Math.PI/2);
-    return{arm:arm,fore:fore};
+    return{arm:arm,fore:fore,wrist:wrist,upperM:upperM,foreM:foreM,sleeveM:sleeveM};
   }
   var armL=buildArm(-1),armR=buildArm(1);
 
@@ -487,23 +502,25 @@ function makePerson(opt){
   function buildLeg(sd){
     var leg=new THREE.Group();leg.position.set(sd*0.145,-0.08,0);hips.add(leg);
     var legMat=(opt.dress||opt.shorts)?skinMat:bottomMat;
-    add(leg,capGeo(0.125,0.30),opt.shorts?bottomMat:legMat,0,-0.21,0);
+    add(leg,taperGeo(0.132,0.098,0.46),opt.shorts?bottomMat:legMat,0,-0.22,0); /* coxa afunilando pro joelho */
     if(opt.shorts)add(leg,new THREE.CylinderGeometry(0.145,0.15,0.16,14),bottomMat,0,-0.34,0);
     var shin=new THREE.Group();shin.position.y=-0.47;leg.add(shin);
-    add(shin,capGeo(0.098,0.28),legMat,0,-0.19,0);
+    add(shin,new THREE.SphereGeometry(0.092,12,10),legMat,0,0,0.01); /* joelho */
+    add(shin,taperGeo(0.102,0.058,0.40),legMat,0,-0.20,0); /* panturrilha -> tornozelo fino */
     var shoe=new THREE.Group();shoe.position.set(0,-0.40,0);shin.add(shoe);
     var shoeMat=stdMat(opt.shoes||0xffffff,.55);
     add(shoe,rbox(0.175,0.07,0.37,0.03),stdMat(0xf4f4f8,.6),0,0,0.055); /* sola */
     add(shoe,rbox(0.16,0.115,0.33,0.05),shoeMat,0,0.075,0.04);
     add(shoe,new THREE.SphereGeometry(0.085,12,10),shoeMat,0,0.055,0.20,0,0,0,0.95,0.75,1); /* biqueira */
     add(shoe,rbox(0.165,0.05,0.06,0.02),stdMat(opt.stripe||shadeOf(opt.shoes||0xffffff,0.7),.6),0,0.045,-0.115);
-    return{leg:leg,shin:shin};
+    return{leg:leg,shin:shin,ankle:shoe};
   }
   var legL=buildLeg(-1),legR=buildLeg(1);
 
-  g.userData={hips:hips,torso:torso,head:headG,armL:armL.arm,armR:armR.arm,
-    foreL:armL.fore,foreR:armR.fore,legL:legL.leg,legR:legR.leg,
-    shinL:legL.shin,shinR:legR.shin,blob:blob,phase:rand(0,6)};
+  g.userData={hips:hips,spine:spine,torso:torso,neck:neck,head:headG,armL:armL.arm,armR:armR.arm,
+    foreL:armL.fore,foreR:armR.fore,wristL:armL.wrist,wristR:armR.wrist,
+    legL:legL.leg,legR:legR.leg,shinL:legL.shin,shinR:legR.shin,
+    ankleL:legL.ankle,ankleR:legR.ankle,upperML:armL.upperM,upperMR:armR.upperM,foreML:armL.foreM,foreMR:armR.foreM,sleeveML:armL.sleeveM,sleeveMR:armR.sleeveM,blob:blob,phase:rand(0,6)};
   return g;
 }
 /* ---- animação do soco (pedido do diretor) ----
@@ -533,7 +550,10 @@ function applyPunchPose(p,dt){
   var strikeRaw=clamp((t-0.34)/0.28,0,1);
   var strike=1-Math.pow(1-strikeRaw,3)+Math.sin(strikeRaw*Math.PI)*0.08;
   var recover=punchSmooth(0.70,1,t);
-  var hold=1-recover;
+  /* antes hold comecava em 1: o soco TELEPORTAVA pra guarda no 1o frame.
+     Agora entra em ~0,07s a partir da pose atual e sai na recuperacao. */
+  var hold=punchSmooth(0,0.13,t)*(1-recover);
+  u._muscle=Math.max(u._muscle||0,0.35+0.65*strike); /* braco tensiona no golpe */
   var arm=side>0?u.armR:u.armL,fore=side>0?u.foreR:u.foreL;
   var arm2=side>0?u.armL:u.armR,fore2=side>0?u.foreL:u.foreR;
   /* Braco do soco: guarda baixa/media -> cotovelo puxado pra tras ->
@@ -603,35 +623,35 @@ function gaitShape(x,power,harm){
 }
 function gaitPose(phase,speed,time,seed){
   var run=clamp((speed-3.1)/2.9,0,1);run=run*run*(3-2*run);
-  var amp=clamp(speed/3.4,0,1);amp=Math.pow(amp,0.72); /* amplitude cresce com velocidade, sem salto */
+  var amp=clamp(speed/2.1,0,1);amp=Math.pow(amp,0.62); /* NPC anda 1,1-1,9: amplitude tem que LER no celular ja no andar dele */
   var p=phase;
   /* pernas: curva propria, joelho dobra na passagem (swing) */
-  var legAmp=lerp(0.52,0.88,run)*amp;
+  var legAmp=lerp(0.62,0.95,run)*amp;
   var legL=gaitShape(p,0.82,0.10)*legAmp;
   var legR=gaitShape(p+Math.PI,0.82,0.10)*legAmp;
-  var kneeAmp=lerp(0.62,1.25,run)*amp;
+  var kneeAmp=lerp(0.88,1.35,run)*amp;
   var kneeL=0.06+Math.pow(Math.max(0,-Math.cos(p-0.35)),1.35)*kneeAmp;
   var kneeR=0.06+Math.pow(Math.max(0,Math.cos(p-0.35)),1.35)*kneeAmp;
   /* ombros: oposicao a perna do mesmo lado, atraso proprio (follow-through) */
-  var armAmp=lerp(0.34,0.62,run)*amp;
+  var armAmp=lerp(0.50,0.80,run)*amp; /* balanco de braco legivel na tela pequena */
   var armL=-gaitShape(p-0.38,0.9,0.16)*armAmp;   /* negativo = braco a frente */
   var armR=gaitShape(p-0.38,0.9,0.16)*armAmp;
   /* cotovelos: flexiona no avanco, estende no recuo; correndo fecha ~90 graus.
      Fase atrasada em relacao ao ombro: antebraco chega depois (overlap). */
-  var elbBase=lerp(0.30,1.42,run);              /* rad de flexao media */
-  var elbAmp=lerp(0.26,0.30,run)*amp;
+  var elbBase=lerp(0.46,1.42,run);              /* rad de flexao media */
+  var elbAmp=lerp(0.34,0.34,run)*amp;
   var foreL=-(elbBase+Math.max(0,Math.sin(p-0.85))*elbAmp-Math.max(0,-Math.sin(p-0.85))*elbAmp*0.55);
   var foreR=-(elbBase+Math.max(0,-Math.sin(p-0.85))*elbAmp-Math.max(0,Math.sin(p-0.85))*elbAmp*0.55);
   /* quadril: gira com a perna, balanca lateral e vertical desencontrado */
-  var pelvisYaw=-gaitShape(p-0.18,0.9,0.06)*lerp(0.10,0.15,run)*amp;
-  var pelvisRoll=Math.sin(p+0.55)*lerp(0.055,0.085,run)*amp;
+  var pelvisYaw=-gaitShape(p-0.18,0.9,0.06)*lerp(0.13,0.18,run)*amp;
+  var pelvisRoll=Math.sin(p+0.55)*lerp(0.085,0.12,run)*amp;
   var pelvisX=Math.sin(p-0.30)*lerp(0.035,0.05,run)*amp;
   var bounce=(0.5-0.5*Math.cos(2*p-0.7));
-  var pelvisY=-0.015*amp+Math.pow(bounce,1.25)*lerp(0.045,0.085,run)*amp;
+  var pelvisY=-0.02*amp+Math.pow(bounce,1.25)*lerp(0.065,0.11,run)*amp;
   /* tronco: contra-rotacao ao quadril, fase mais atrasada (sequencia
      quadril->torax), inclinacao que respira com a passada */
-  var torsoYaw=gaitShape(p-0.62,0.92,0.08)*lerp(0.17,0.26,run)*amp;
-  var torsoRoll=-Math.sin(p-0.15)*lerp(0.075,0.11,run)*amp;
+  var torsoYaw=gaitShape(p-0.62,0.92,0.08)*lerp(0.22,0.32,run)*amp;
+  var torsoRoll=-Math.sin(p-0.15)*lerp(0.11,0.15,run)*amp;
   var torsoPitch=lerp(0.035,0.20,run)*amp+Math.sin(2*p-1.1)*lerp(0.018,0.04,run)*amp;
   var torsoX=-Math.sin(p+0.25)*lerp(0.02,0.032,run)*amp;
   /* cabeca: estavel, compensa tronco/quadril, micro-movimento proprio */
@@ -641,7 +661,22 @@ function gaitPose(phase,speed,time,seed){
   /* ombro sobe/projeta quando o braco avanca (cintura escapular) */
   var girdleL=Math.max(0,-armL)/Math.max(0.01,armAmp);
   var girdleR=Math.max(0,-armR)/Math.max(0.01,armAmp);
+  /* tornozelo: pe plano no apoio, empurra com a ponta na saida (toe-off
+     ~20 graus de flexao plantar), dorsiflexiona no balanco pra nao arrastar.
+     Antes o pe era soldado na canela: metade da dureza vinha dai. */
+  function ankleOf(pp,leg,knee){
+    var push=Math.pow(Math.max(0,Math.sin(pp-0.55)),2.2)*lerp(0.42,0.62,run);
+    var flat=-(leg+knee)*0.52;
+    return clamp(flat+push*amp,-0.30,0.68);
+  }
+  var ankleL=ankleOf(p,legL,kneeL),ankleR=ankleOf(p+Math.PI,legR,kneeR);
+  /* punho: mao atrasa atras do antebraco (follow-through), solta no andar,
+     firme e fechada correndo */
+  var wristAmp=lerp(0.30,0.16,run)*amp;
+  var wristL=0.14+Math.sin(p-1.55)*wristAmp;
+  var wristR=0.14-Math.sin(p-1.55)*wristAmp;
   return{run:run,amp:amp,legL:legL,legR:legR,kneeL:kneeL,kneeR:kneeR,
+    ankleL:ankleL,ankleR:ankleR,wristL:wristL,wristR:wristR,
     armL:armL,armR:armR,foreL:foreL,foreR:foreR,
     pelvisYaw:pelvisYaw,pelvisRoll:pelvisRoll,pelvisX:pelvisX,pelvisY:pelvisY,
     torsoYaw:torsoYaw,torsoRoll:torsoRoll,torsoPitch:torsoPitch,torsoX:torsoX,
@@ -674,20 +709,38 @@ function animatePerson(p,speed,dt,time){
   var bank=clamp(u._turnSm*clamp(speed/4,0,1)*0.10,-0.22,0.22);
   /* fase da passada: frequencia sobe com a velocidade, com alivio
      no apoio (nao e metronomo) */
-  var ampNow=clamp(speed/3.4,0,1);
-  u.phase+=dt*(1.6+speed*1.72)*(1+0.16*Math.cos(u.phase*2)*ampNow);
-  var pose=gaitPose(u.phase,speed,time,u.phase);
+  /* velocidade da ANIMACAO suavizada: andar->parar->socar nao troca de
+     pose num frame; a amplitude desce em ~0,35s com a fase desacelerando */
+  u._animSpeed=lerp(u._animSpeed===undefined?speed:u._animSpeed,speed,1-Math.pow(0.004,dt));
+  var aSpeed=u._animSpeed;
+  var ampNow=clamp(aSpeed/2.1,0,1);
+  u.phase+=dt*(1.7+aSpeed*1.95)*(1+0.16*Math.cos(u.phase*2)*ampNow);
+  var pose=gaitPose(u.phase,aSpeed,time,u.phase);
+  /* junta nao teleporta: cada angulo persegue o alvo com atraso proprio
+     (braco mais solto, perna mais firme) — fim do boneco de madeira */
+  function soft(obj,axis,target,rate){
+    if(!obj)return;
+    obj.rotation[axis]=lerp(obj.rotation[axis],target,1-Math.pow(rate,dt));
+  }
   var idle=1-pose.amp;
   /* espera viva: respiracao, troca de peso, olhar que vagueia.
      Parado nao e estatua nem parede. */
   var breath=Math.sin(time*1.55+u.phase);
   var weightShift=Math.sin(time*0.42+u.phase*1.7);
   var lookYaw=Math.sin(time*0.31+u.phase*2.3)*0.22+Math.sin(time*0.83+u.phase)*0.05;
-  /* pernas e joelhos */
-  u.legL.rotation.x=pose.legL+idle*weightShift*0.03;
-  u.legR.rotation.x=pose.legR-idle*weightShift*0.03;
-  if(u.shinL)u.shinL.rotation.x=pose.kneeL+idle*0.03;
-  if(u.shinR)u.shinR.rotation.x=pose.kneeR+idle*0.03;
+  /* pernas e joelhos: parado NUNCA reto e paralelo — peso numa perna,
+     joelho da outra mole, pes levemente pra fora (assimetria por seed) */
+  var pref=(Math.sin(u.phase*3.1)>0)?1:-1;
+  soft(u.legL,'x',pose.legL+idle*(weightShift*0.05+(pref>0?-0.06:0.10)),0.0001);
+  soft(u.legR,'x',pose.legR+idle*(-weightShift*0.05+(pref>0?0.10:-0.06)),0.0001);
+  soft(u.legL,'z',idle*0.055+pose.amp*0.02,0.001);
+  soft(u.legR,'z',-idle*0.055-pose.amp*0.02,0.001);
+  soft(u.shinL,'x',pose.kneeL+idle*(pref>0?0.05:0.17),0.0001);
+  soft(u.shinR,'x',pose.kneeR+idle*(pref>0?0.17:0.05),0.0001);
+  soft(u.ankleL,'x',pose.ankleL*pose.amp+idle*0.03,0.00005);
+  soft(u.ankleR,'x',pose.ankleR*pose.amp+idle*0.03,0.00005);
+  if(u.ankleL)u.ankleL.rotation.y=idle*0.14;
+  if(u.ankleR)u.ankleR.rotation.y=-idle*0.14;
   /* quadril: gira, rola, desloca — a base nao e bloco */
   u.hips.rotation.y=pose.pelvisYaw+idle*weightShift*0.05;
   u.hips.rotation.z=pose.pelvisRoll+idle*weightShift*0.045+bank*0.45;
@@ -701,25 +754,82 @@ function animatePerson(p,speed,dt,time){
   u.torso.rotation.y=pose.torsoYaw+clamp(u._turnSm*0.10,-0.3,0.3)*clamp(speed/3,0,1)+idle*lookYaw*0.25;
   u.torso.rotation.z=pose.torsoRoll+bank+idle*-weightShift*0.035;
   u.torso.rotation.x=pose.torsoPitch+u._lean+breath*0.016*idle;
-  var chest=1+breath*0.022*idle;
-  u.torso.scale.set(chest,1,chest);
+  /* coluna lombar gira atrasada entre quadril e torax; pescoco compensa
+     com atraso proprio — tronco nao e mais uma peca so */
+  if(u.spine){
+    u.spine.rotation.y=pose.torsoYaw*-0.38*pose.amp+idle*lookYaw*0.10;
+    u.spine.rotation.x=pose.torsoPitch*0.35+u._lean*0.3;
+    u.spine.rotation.z=pose.torsoRoll*-0.4;
+  }
+  if(u.neck){
+    u.neck.rotation.y=pose.headYaw*0.45+idle*lookYaw*0.35;
+    u.neck.rotation.x=pose.headPitch*0.4;
+    u.neck.rotation.z=pose.headRoll*0.45;
+  }
+  /* musculo/tensao: volume de braco/ombro/peito responde ao esforco
+     (correr, acelerar, soco, impacto) — sutil, sem caricatura */
+  u._muscle=Math.max(0,(u._muscle||0)-dt*2.6);
+  var effort=clamp(pose.run*0.55+Math.abs(u._accelSm||0)*0.045+u._muscle,0,1);
+  var bulge=1+effort*0.11;
+  [u.upperML,u.upperMR,u.sleeveML,u.sleeveMR].forEach(function(m){if(m)m.scale.set(bulge,1,bulge);});
+  var fbulge=1+effort*0.08;
+  [u.foreML,u.foreMR].forEach(function(m){if(m)m.scale.set(fbulge,1,fbulge);});
+  var chest=1+breath*0.022*idle+effort*0.035;
+  var squash=1-pose.amp*Math.max(0,Math.cos(u.phase*2-0.7))*0.018-effort*0.008;
+  u.torso.scale.set(chest,squash,chest);
   /* bracos: ombro com cintura escapular, cotovelo com atraso proprio */
-  u.armL.rotation.x=pose.armL+idle*(breath*0.035+weightShift*0.03);
-  u.armR.rotation.x=pose.armR+idle*(breath*0.035-weightShift*0.03);
-  u.armL.rotation.z=0.10+pose.girdleL*0.05*pose.amp+Math.sin(time*1.7+u.phase)*0.012;
-  u.armR.rotation.z=-0.10-pose.girdleR*0.05*pose.amp-Math.sin(time*1.7+u.phase)*0.012;
+  soft(u.armL,'x',pose.armL+idle*(breath*0.05+weightShift*0.06+(pref>0?0.07:-0.03)),0.002);
+  soft(u.armR,'x',pose.armR+idle*(breath*0.05-weightShift*0.06+(pref>0?-0.03:0.07)),0.002);
+  u.armL.rotation.z=0.14+pose.girdleL*0.07*pose.amp+Math.sin(time*1.7+u.phase)*0.02+effort*0.05;
+  u.armR.rotation.z=-0.14-pose.girdleR*0.07*pose.amp-Math.sin(time*1.7+u.phase)*0.02-effort*0.05;
   u.armL.rotation.y=-pose.girdleL*0.14*pose.amp;
   u.armR.rotation.y=pose.girdleR*0.14*pose.amp;
-  u.armL.position.set(-0.345,0.60+pose.girdleL*0.022*pose.amp+breath*0.006*idle,pose.girdleL*0.04*pose.amp);
-  u.armR.position.set(0.345,0.60+pose.girdleR*0.022*pose.amp+breath*0.006*idle,pose.girdleR*0.04*pose.amp);
-  if(u.foreL)u.foreL.rotation.x=pose.foreL+idle*(breath*0.05-0.10);
-  if(u.foreR)u.foreR.rotation.x=pose.foreR+idle*(breath*0.05-0.10);
+  u.armL.position.set(-0.33,0.60+pose.girdleL*0.03*pose.amp+breath*0.008*idle,pose.girdleL*0.05*pose.amp);
+  u.armR.position.set(0.33,0.60+pose.girdleR*0.03*pose.amp+breath*0.008*idle,pose.girdleR*0.05*pose.amp);
+  soft(u.foreL,'x',pose.foreL+idle*(breath*0.07-0.06+(pref>0?-0.10:0.02)),0.004);
+  soft(u.foreR,'x',pose.foreR+idle*(breath*0.07-0.06+(pref>0?0.02:-0.10)),0.004);
+  soft(u.wristL,'x',pose.wristL+idle*(0.16+breath*0.05),0.01);
+  soft(u.wristR,'x',pose.wristR+idle*(0.16-breath*0.05),0.01);
   /* cabeca: estavel andando, viva parado, lidera a virada */
   u.head.rotation.set(pose.headPitch+idle*(breath*0.02+Math.sin(time*0.53+u.phase)*0.04),
     pose.headYaw+idle*lookYaw+clamp(u._turnSm*0.16,-0.45,0.45)*clamp(speed/3,0,1),
     pose.headRoll+idle*Math.sin(time*0.47+u.phase)*0.03);
   applyPunchPose(p,dt); /* soco por cima do andar, sem ser apagado */
   applyHitReaction(p,dt); /* reacao corporal a impacto, se houver */
+}
+/* PULO com fases (reclamacao 30/12: era pose fixa instantanea).
+   crouch 0..1 antecipacao (agacha, bracos atras), vy>0 subida (estica,
+   bracos sobem com atraso), apice recolhe, queda prepara as pernas,
+   land 0..1 absorcao do pouso (joelho/quadril cedem e voltam). */
+function applyJumpPose(p,crouch,vy,airY,land){
+  var u=p.userData;if(!u||!u.legL)return;
+  crouch=clamp(crouch||0,0,1);land=clamp(land||0,0,1);
+  var rise=clamp((vy||0)/6.4,0,1),fall=clamp(-(vy||0)/7,0,1);
+  var apex=(airY>0.25&&Math.abs(vy||0)<1.6)?1:0;
+  var absorb=Math.sin(land*Math.PI);
+  u.hips.position.y-=crouch*0.20+absorb*0.17;
+  u.torso.rotation.x+=crouch*0.34-rise*0.10+fall*0.14+absorb*0.30;
+  if(u.spine)u.spine.rotation.x+=crouch*0.16+absorb*0.14;
+  u.head.rotation.x+=-crouch*0.18+rise*0.08+absorb*0.10;
+  var legSwing=airY>0.02?1:0;
+  u.legL.rotation.x=lerp(u.legL.rotation.x,-0.55*crouch+(0.42*rise-0.30*fall-0.55*absorb),Math.max(crouch,legSwing,absorb));
+  u.legR.rotation.x=lerp(u.legR.rotation.x,-0.55*crouch+(-0.28*rise+0.38*fall-0.55*absorb),Math.max(crouch,legSwing,absorb));
+  if(u.shinL)u.shinL.rotation.x=lerp(u.shinL.rotation.x,0.85*crouch+0.55*rise+0.25*fall+0.95*absorb,Math.max(crouch,legSwing,absorb));
+  if(u.shinR)u.shinR.rotation.x=lerp(u.shinR.rotation.x,0.85*crouch+0.95*rise+0.45*fall+0.95*absorb,Math.max(crouch,legSwing,absorb));
+  if(u.ankleL)u.ankleL.rotation.x=0.55*rise-0.18*fall-0.25*absorb;
+  if(u.ankleR)u.ankleR.rotation.x=0.55*rise-0.18*fall-0.25*absorb;
+  var armK=Math.max(crouch,legSwing,absorb);
+  u.armL.rotation.x=lerp(u.armL.rotation.x,0.75*crouch-2.55*rise-1.15*apex-0.55*fall-0.35*absorb,armK);
+  u.armR.rotation.x=lerp(u.armR.rotation.x,0.75*crouch-2.35*rise-1.35*apex-0.75*fall-0.35*absorb,armK);
+  u.armL.rotation.z+=crouch*0.25+rise*0.30+fall*0.45;
+  u.armR.rotation.z-=crouch*0.25+rise*0.30+fall*0.45;
+  if(u.foreL)u.foreL.rotation.x=lerp(u.foreL.rotation.x,-0.25*crouch-0.35*rise-0.85*fall-0.55*absorb,armK);
+  if(u.foreR)u.foreR.rotation.x=lerp(u.foreR.rotation.x,-0.25*crouch-0.55*rise-0.65*fall-0.55*absorb,armK);
+  if(u.wristL)u.wristL.rotation.x=0.30*rise-0.20*fall;
+  if(u.wristR)u.wristR.rotation.x=0.30*rise-0.20*fall;
+  u._muscle=Math.max(u._muscle||0,crouch*0.8+absorb*0.9);
+  var stretch=1+rise*0.045-absorb*0.05-crouch*0.03;
+  u.torso.scale.y*=stretch;
 }
 /* reacao a soco/colisao: recuo com antecipacao do tronco/cabeca,
    bracos sobem de guarda, depois recuperacao com overshoot.
@@ -733,7 +843,7 @@ function startHitReaction(mesh,power,side){
 function applyHitReaction(p,dt){
   var u=p.userData;
   if(u.hitT===undefined||u.hitT>=1)return;
-  u.hitT=Math.min(1,u.hitT+(dt||0.016)/0.62);
+  u.hitT=Math.min(1,u.hitT+(dt||0.016)/0.62);u._muscle=Math.max(u._muscle||0,0.7);
   var t=u.hitT,pw=u.hitPower||0.7,sd=u.hitSide||1;
   var recoil=Math.sin(Math.min(1,t/0.30)*Math.PI*0.5)*(1-punchSmooth(0.30,0.85,t));
   var recover=Math.sin(punchSmooth(0.45,1,t)*Math.PI)*0.35;
@@ -758,7 +868,10 @@ function animateSwim(p,speed,dt,time){
   if(u.blob)u.blob.visible=false;
   u.torso.scale.set(1,1,1);u.torso.position.set(0,0.12,0);
   u.hips.position.x=0;u.hips.rotation.set(0,0,0);
-  u.armL.position.set(-0.345,0.60,0);u.armR.position.set(0.345,0.60,0);
+  u.armL.position.set(-0.33,0.60,0);u.armR.position.set(0.33,0.60,0);
+  if(u.ankleL)u.ankleL.rotation.set(0.55,0,0);if(u.ankleR)u.ankleR.rotation.set(0.55,0,0); /* pe de nadador */
+  if(u.wristL)u.wristL.rotation.set(0.1,0,0);if(u.wristR)u.wristR.rotation.set(0.1,0,0);
+  if(u.spine)u.spine.rotation.set(0,0,0);if(u.neck)u.neck.rotation.set(0,0,0);
   if(u.swimPhase===undefined)u.swimPhase=rand(0,6);
   var effort=clamp(speed/2.4,0,1);
   u.swimPhase+=dt*(2.4+speed*2.1);

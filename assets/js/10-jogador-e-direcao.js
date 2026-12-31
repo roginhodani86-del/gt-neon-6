@@ -81,11 +81,15 @@ function updateOnFoot(dt,time){
     var stride=running?2.7:2.05;
     if(P._stepAcc>=stride){P._stepAcc=0;stepSound(P.surface,running,inSea);}
   }else P._stepAcc=Math.min(P._stepAcc||0,1.2);
-  if((keys.Space||btnFlags.jump)&&P.jumpY<=0.01&&!inSea){P.vy=6.4;sfx('jump');}
+  /* pulo com antecipacao: agacha ~0,11s (bracos atras) e so entao sobe;
+     pouso tem absorcao animada, nao corte seco pra pose de andar */
+  if((keys.Space||btnFlags.jump)&&P.jumpY<=0.01&&!inSea&&!(P.jumpCrouch>0)){P.jumpCrouch=0.11;sfx('jump');}
+  if(P.jumpCrouch>0){P.jumpCrouch-=dt;if(P.jumpCrouch<=0){P.vy=6.4;P.jumpCrouch=0;}}
+  if(P.landT>0)P.landT=Math.max(0,P.landT-dt/0.34);
   if(P.jumpY>0||P.vy>0){
     var wasAir=P.jumpY>0.22;
     P.jumpY+=P.vy*dt;P.vy-=17*dt;
-    if(P.jumpY<0){P.jumpY=0;P.vy=0;if(wasAir)landSound(inSea?'water':P.surface);}
+    if(P.jumpY<0){P.jumpY=0;P.vy=0;if(wasAir){landSound(inSea?'water':P.surface);P.landT=1;}}
   }
   var pitch=inSea?swimPitch(P.speed):0;
   /* na água o quadril fica na superfície: altura compensa a inclinação do corpo */
@@ -102,7 +106,7 @@ function updateOnFoot(dt,time){
     P.mesh.position.z-=Math.cos(P.heading)*back;
     animateSwim(P.mesh,P.speed,dt,time);
   }else animatePerson(P.mesh,P.speed,dt,time);
-  if(P.jumpY>0.15){P.mesh.userData.legL.rotation.x=0.55;P.mesh.userData.legR.rotation.x=-0.35;P.mesh.userData.armL.rotation.x=-2.4;P.mesh.userData.armR.rotation.x=-2.4;}
+  if(typeof applyJumpPose==='function')applyJumpPose(P.mesh,P.jumpCrouch>0?1-P.jumpCrouch/0.11:0,P.vy||0,P.jumpY||0,P.landT||0);
   /* partner follows */
   if(typeof PARTNER_ORDER!=='undefined'&&PARTNER_ORDER.car)return; /* dirigindo no despiste: módulo manda */
   if(partnerState.backX){ /* desfaz o recuo visual do nado: posição lógica volta */
@@ -601,7 +605,7 @@ function driveAI(car,tx,tz,dt,cruise,avoid){
 }
 function updateTraffic(dt){
   cars.forEach(function(car){
-    if(car.mode==='parked'&&carInWater(car))resetCarToRoad(car,false);
+    if(car.mode==='parked'&&carInWater(car)&&groundHeight(car.x,car.z)<-0.65)resetCarToRoad(car,car===P.lastCar||car===heroCar);
     if(car.mode==='parked'&&car!==P.inCar){
       var pk=car.x.toFixed(1)+','+car.z.toFixed(1)+','+car.heading.toFixed(2);
       if(car._parkKey!==pk){car._parkKey=pk;alignCarToTerrain(car,0,0);}

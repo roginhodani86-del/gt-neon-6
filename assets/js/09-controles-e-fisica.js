@@ -410,7 +410,7 @@ function toggleCar(){
     var car=P.inCar;
     if(Math.abs(car.speed)>9&&!car.flipped){toast('MUITO RÁPIDO!','Freie antes de sair do carro',1400);return;}
     P.mesh.scale.y=1;poseReset(P.mesh);poseReset(P.partner);
-    P.inCar=null;car.mode='parked';car.speed=0;
+    P.inCar=null;car.mode='parked';car.speed=0;P.lastCar=car;
     if(!SETTINGS.allDetailed&&car!==heroCar&&!car.super)setCarDetail(car,false); /* modo detalhado desligado: saiu, volta a ser simples */
     var side=car.heading+Math.PI/2;
     /* bug: sair do carro podia jogar o jogador dentro de parede/prédio ou na água */
@@ -463,7 +463,7 @@ function doEnterCar(car2){
     }
     setCarDetail(car2,true); /* carro do jogador: o mais detalhado, com interior */
     if(wasTraffic)spawnFleeingDriver(car2); /* dono sai correndo (ou ligando pra polícia) */
-    P.inCar=car2;car2.mode='player';flatTire=0;car2.speed*=0.35;
+    P.inCar=car2;car2.mode='player';P.lastCar=car2;flatTire=0;car2.speed*=0.35;
     P.mesh.visible=car2.type==='moto';
     P.partner.visible=car2.type==='moto'&&PARTNER_ORDER.mode!=='decoy';
     if(typeof toggleWheel==='function')toggleWheel(false);
@@ -669,7 +669,7 @@ function atMapLimit(){
       var a=NORTH_WALL[i],b=NORTH_WALL[i+1];
       if(P.x>=a[0]&&P.x<=b[0]){
         var wz2=lerp(a[1],b[1],(P.x-a[0])/(b[0]-a[0]));
-        if(P.z<=wz2+0.7&&P.z>wz2-28)return true; /* norte da brecha não reseta */
+        if(P.z<=wz2+0.7&&P.z>wz2-6)return true; /* so encostando na parede; banda larga resetava em area jogavel */
         break;
       }
     }
@@ -679,7 +679,7 @@ function atMapLimit(){
       var c=SW_WALL[j],d=SW_WALL[j+1];
       if(P.z>=c[0]&&P.z<=d[0]){
         var wx2=lerp(c[1],d[1],(P.z-c[0])/(d[0]-c[0]));
-        if(P.x<=wx2+0.7&&P.x>wx2-28)return true;
+        if(P.x<=wx2+0.7&&P.x>wx2-6)return true;
         break;
       }
     }
@@ -700,14 +700,16 @@ function checkMapLimit(){
   setTimeout(function(){
     /* o carro atual vai junto e estaciona na frente da mansão;
        o player nasce dentro dela, com o sócio do lado */
-    if(P.inCar){
-      var car=P.inCar;
+    var bringCar=P.inCar||(P.lastCar&&!P.lastCar.wrecked?P.lastCar:null);
+    if(bringCar){
+      var car=bringCar;
       car.mode='parked';car.speed=0;car.steer=0;car.rollAngle=0;car.rollVel=0;car.airY=0;car.flipped=false;
       car.x=MANSION.carX;car.z=MANSION.carZ+8;car.heading=0.7;
       car.mesh.position.set(car.x,groundHeight(car.x,car.z),car.z);
       car.mesh.rotation.set(0,car.heading,0);
       if(!SETTINGS.allDetailed&&car!==heroCar&&!car.super)setCarDetail(car,false);
-      P.inCar=null;
+      P.inCar=null;P.lastCar=car;
+      setTimeout(function(){toast('🚗 TEU CARRO VEIO JUNTO','Tá estacionado na frente da mansão',3200);},700);
     }
     P.x=MANSION.spawnX;P.z=MANSION.spawnZ;P.y=groundHeight(P.x,P.z);
     P.jumpY=0;P.vy=0;P.speed=0;P.spinVel=0;P.shake=0;P.heading=0.85;
