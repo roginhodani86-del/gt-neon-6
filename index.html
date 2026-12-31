@@ -241,6 +241,7 @@
               <div class="expItem"><div class="expInfo"><b>Ambiente por fase do dia</b><span>O reflexo na lataria acompanha manhã, meio-dia, pôr do sol e noite. No celular só ativando aqui.</span><em>PESO: LEVE · troca de fase</em></div><button class="escBtn expToggle" id="expEnvDynamic"><span class="val">ATIVAR</span></button></div>
               <div class="expItem"><div class="expInfo"><b>Bloom no máximo</b><span>Halo de neon mais forte à noite, sem florescer parede e rua.</span><em>PESO: MÉDIO · GPU</em></div><button class="escBtn expToggle" id="expBloomFx"><span class="val">ATIVAR</span></button></div>
               <div class="expItem"><div class="expInfo"><b>Color grading — look</b><span>Cidade Neon, Miami Dourado, Neon Noturno ou Cinema Frio. Toque pra trocar o visual assinado.</span><em>PESO: LEVE · GPU</em></div><button class="escBtn expToggle" id="expColorLook"><span class="val">CIDADE NEON</span></button></div>
+              <div class="expItem"><div class="expInfo"><b>Profundidade de campo</b><span>O fundo desfoca que nem foto, foco em você. No automático só PC forte; aparelho fraco fica sem.</span><em>PESO: PESADO · GPU</em></div><button class="escBtn expToggle" id="expDepthField"><span class="val">ATIVAR</span></button></div>
               <div class="escRow"><span>Peso da lista</span><span class="val">experimental = ativar aqui · médio = automático · leve = sempre ligado</span></div>
             </div>
             <div class="escCatPanel" data-catpanel="salvar">
@@ -513,6 +514,7 @@
   <a href="assets/js/32-fila-visual.js" tabindex="-1"></a>
   <a href="assets/js/33-final-da-lista.js" tabindex="-1"></a>
   <a href="assets/js/34-acabamento.js" tabindex="-1"></a>
+  <a href="assets/js/35-oito-termos.js" tabindex="-1"></a>
 </nav>
 
 <!-- GT NEON 6 — abertura em etapas (diretor 23/12, carregamento lento):
@@ -563,7 +565,8 @@ var STAGES=[
  ["assets/js/31-lugares-vivos.js","Lugares vivos",30],
  ["assets/js/32-fila-visual.js","Fila visual completa",34],
  ["assets/js/33-final-da-lista.js","Final da lista: 91 a 100",30],
- ["assets/js/34-acabamento.js","Acabamento: objetivo e sensação",12]
+ ["assets/js/34-acabamento.js","Acabamento: objetivo e sensação",12],
+ ["assets/js/35-oito-termos.js","Os 8 termos: forma, textura real e foto",14]
 ];
 /* URL canônica vem do HTML (#bootStageUrls), não de string solta: se o
    hospedeiro reescrever hrefs, o loader segue o href declarado. Mantém o
