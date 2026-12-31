@@ -533,23 +533,26 @@ function startPunch(mesh,side){
   if(typeof sfx==='function'&&typeof P!=='undefined'&&P.started)sfx('punch');
   mesh.userData.punchT=0;
   mesh.userData.punchSide=side<0?-1:1;
-  /* Ritmo medido no video do diretor (30/12): preparacao ~0,18s,
-     extensao ~0,15s, impacto curto e recuperacao ~0,2s. */
-  mesh.userData.punchDur=0.54;
+  /* Ritmo MEDIDO por pose (31/12, rtmlib em todos os 771 quadros
+     do video dele, 6 ciclos limpos conferidos): preparacao mediana
+     0,14s, extensao 0,08-0,10s, recuperacao 0,36s, total ~0,60s.
+     A extensao dele e bem mais rapida e a volta mais longa que a
+     estimativa anterior (0,18/0,15/0,2 em 0,54s). */
+  mesh.userData.punchDur=0.60;
 }
 function punchSmooth(a,b,v){var t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);}
 function applyPunchPose(p,dt){
   var u=p.userData;
   if(u.punchT===undefined||u.punchT>=1)return;
-  u.punchT=Math.min(1,u.punchT+(dt||0.016)/(u.punchDur||0.54));
+  u.punchT=Math.min(1,u.punchT+(dt||0.016)/(u.punchDur||0.60));
   var t=u.punchT,side=u.punchSide||1;
   /* Fases do diretor: ele nao soca de guarda alta e parada; balanca,
      puxa o ombro/cotovelo pra tras, gira quadril e tronco juntos e
      volta pra base sem congelar no impacto. */
-  var wind=punchSmooth(0,0.34,t);
-  var strikeRaw=clamp((t-0.34)/0.28,0,1);
+  var wind=punchSmooth(0,0.23,t);
+  var strikeRaw=clamp((t-0.23)/0.17,0,1);
   var strike=1-Math.pow(1-strikeRaw,3)+Math.sin(strikeRaw*Math.PI)*0.08;
-  var recover=punchSmooth(0.70,1,t);
+  var recover=punchSmooth(0.48,1,t);
   /* antes hold comecava em 1: o soco TELEPORTAVA pra guarda no 1o frame.
      Agora entra em ~0,07s a partir da pose atual e sai na recuperacao. */
   var hold=punchSmooth(0,0.13,t)*(1-recover);
@@ -558,21 +561,25 @@ function applyPunchPose(p,dt){
   var arm2=side>0?u.armL:u.armR,fore2=side>0?u.foreL:u.foreR;
   /* Braco do soco: guarda baixa/media -> cotovelo puxado pra tras ->
      trajetoria em arco curto pra frente, ainda com leve flexao. */
-  var ax=lerp(-0.38,0.62,wind);ax=lerp(ax,-1.46,strike);
+  var ax=lerp(-0.38,0.45,wind);ax=lerp(ax,-1.35,strike);
   arm.rotation.x=lerp(arm.rotation.x,ax,hold);
-  arm.rotation.z=lerp(arm.rotation.z,side*(0.20*wind-0.16*strike),hold);
-  var fx=lerp(-1.55,-1.92,wind);fx=lerp(fx,-0.22,strike);
+  arm.rotation.z=lerp(arm.rotation.z,side*(0.28*wind-0.30*strike),hold);
+  /* cotovelo medido: guarda ~112 graus internos, impacto 115-180
+     (hook fica dobrado, reto quase estica) -> flexao menor que antes */
+  var fx=lerp(-1.25,-1.65,wind);fx=lerp(fx,-0.45,strike);
   if(fore)fore.rotation.x=lerp(fore.rotation.x,fx,hold);
   /* Outra mao: no video ela nao fica colada no rosto; recua e abre
      como contrapeso quando o tronco gira. */
-  var ax2=lerp(-0.42,-0.18,wind);ax2=lerp(ax2,0.48,strike);
+  var ax2=lerp(-0.42,-0.18,wind);ax2=lerp(ax2,0.75,strike);
   arm2.rotation.x=lerp(arm2.rotation.x,ax2,hold);
   arm2.rotation.z=lerp(arm2.rotation.z,-side*(0.10+0.28*strike),hold);
-  if(fore2)fore2.rotation.x=lerp(fore2.rotation.x,-1.35+0.35*strike,hold);
+  if(fore2)fore2.rotation.x=lerp(fore2.rotation.x,-1.20+0.90*strike,hold); /* contrapeso quase reto, medido 160-180 graus */
   /* Quadril lidera, tronco acompanha com atraso curto; cabeca fica
      recolhida e olhando pro alvo, sem acompanhar todo o giro. */
-  var hipYaw=side*(0.34*wind-0.58*strike);
-  var yaw=side*(0.58*wind-1.02*strike);
+  /* medido: tronco gira muito, quadril bem menos (largura ombro
+     oscila 0,05-0,75 do tronco; quadril fica 0,24-0,34) */
+  var hipYaw=side*(0.22*wind-0.38*strike);
+  var yaw=side*(0.50*wind-0.92*strike);
   if(u.hips.rotation)u.hips.rotation.y=lerp(u.hips.rotation.y||0,hipYaw,hold);
   u.torso.rotation.y=lerp(u.torso.rotation.y,yaw,hold);
   u.torso.rotation.x=lerp(u.torso.rotation.x,-0.10*wind+0.28*strike,hold);
@@ -582,14 +589,16 @@ function applyPunchPose(p,dt){
   /* Base dele: pernas afastadas, joelhos moles, peso desce na
      preparacao e transfere pra frente no impacto. */
   var baseY=(u.baseHipY===undefined?u.hips.position.y:u.baseHipY);
-  u.hips.position.y=lerp(u.hips.position.y,baseY-0.075*wind+0.035*strike,hold);
-  u.hips.position.z=lerp(u.hips.position.z||0,(-0.07*wind+0.20*strike),hold);
+  u.hips.position.y=lerp(u.hips.position.y,baseY-0.055*wind+0.020*strike,hold);
+  u.hips.position.z=lerp(u.hips.position.z||0,(-0.05*wind+0.16*strike),hold);
   var legF=side>0?u.legL:u.legR,legB=side>0?u.legR:u.legL;
   var shinF=side>0?u.shinL:u.shinR,shinB=side>0?u.shinR:u.shinL;
-  legF.rotation.x=lerp(legF.rotation.x,-0.42,hold);
-  legB.rotation.x=lerp(legB.rotation.x,0.46,hold);
-  if(shinF)shinF.rotation.x=lerp(shinF.rotation.x,0.38,hold);
-  if(shinB)shinB.rotation.x=lerp(shinB.rotation.x,0.18,hold);
+  /* joelhos medidos quase retos: mediana 171-173 graus internos,
+     impacto 155-179 -> base bem menos agachada que a anterior */
+  legF.rotation.x=lerp(legF.rotation.x,-0.28,hold);
+  legB.rotation.x=lerp(legB.rotation.x,0.32,hold);
+  if(shinF)shinF.rotation.x=lerp(shinF.rotation.x,0.18,hold);
+  if(shinB)shinB.rotation.x=lerp(shinB.rotation.x,0.10,hold);
   if(u.punchT>=1){u.hips.position.z=0;if(u.hips.rotation)u.hips.rotation.y=0;}
 }
 /* ============================================================

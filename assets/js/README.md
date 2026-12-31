@@ -578,3 +578,19 @@ Verificação: node --check nos 35 módulos; parser HDRI testado
 (1024×512, pico 44,5); simulação de raio/ACES/DOF. Sem GPU:
 sensação/visual/FPS só o olho do diretor confirma. Não
 publicado sem ok dele (inclui a correção bonecos/carro).
+
+## 31/12/2026 — soco refinado com medição de pose
+Vídeo do diretor lido quadro a quadro (771 quadros, rtmlib/RTMPose
+CPU; esqueleto em todos os quadros amostrados no teste inicial).
+Correções na leitura: mediana de 3 quadros (30 quadros com alguma
+junta corrigida >15px), quadros com cotovelo <40° descartados como
+colapso de rastreio (E 51, D 71), ciclos conferidos visualmente.
+6 ciclos limpos: preparação mediana 0,14s, extensão 0,08–0,10s,
+recuperação 0,36s, total ~0,60s (antes estimado 0,18/0,15/0,2 em
+0,54s). Cotovelo: guarda ~112° internos, impacto 115–180° (hook
+dobrado, reto quase estica). Joelhos quase retos (mediana
+171–173°). Tronco gira muito, quadril bem menos. Outra mão vira
+contrapeso quase reto (160–180°). Aplicado nos módulos 05/12:
+duração 0,60s, impacto ~0,24s, cooldown 0,50s. Leitura 2D: sem
+precisão 3D inventada; sensação só o teste dele confirma. Não
+publicado sem ok dele.

@@ -316,11 +316,11 @@ function doPunch(){
       }
     }
   }
-  punchCd=0.54;SIDE.fireCd=0.54;punchArm*=-1;
+  punchCd=0.50;SIDE.fireCd=0.50;punchArm*=-1; /* proximo soco entra na recuperacao, como no video */
   startPunch(P.mesh,punchArm);
   /* whoosh do braço cortando o ar + impacto no auge da extensão */
-  setTimeout(function(){if(typeof playWhoosh==='function')playWhoosh(0.2,0.15,850,2400,punchArm*0.25,-punchArm*0.1);},140);
-  setTimeout(resolvePunch,300); /* impacto no fim da extensao medida */
+  setTimeout(function(){if(typeof playWhoosh==='function')playWhoosh(0.2,0.15,850,2400,punchArm*0.25,-punchArm*0.1);},110);
+  setTimeout(resolvePunch,240); /* impacto medido por pose: ~0,24s */
 }
 /* soco não atravessa parede nem carro: testa o meio do caminho até o alvo */
 function punchBlocked(tx,tz){
